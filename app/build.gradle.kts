@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.official_arvind.cameratools"
         minSdk = 29
         targetSdk = 34
-        versionCode = 132
-        versionName = "1.3.2"
+        versionCode = 134
+        versionName = "1.3.4"
     }
 
     buildTypes {

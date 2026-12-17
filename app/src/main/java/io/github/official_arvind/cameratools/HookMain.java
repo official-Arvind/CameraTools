@@ -73,50 +73,23 @@ public class HookMain implements IXposedHookLoadPackage {
         // AOSP / Custom ROM Missing Resources & FragmentTopConfig Crash Guard
         hookAospResourceFixes(lpparam);
 
-        // 1. 4K 60FPS Video Recording Hooks
-        hook4K60FPS(lpparam);
-
-        // 2. Cinematic Ultra Bitrate (150 Mbps)
-        hookCinematicBitrate(lpparam);
-
-        // 3. 50MP Full Bayer RAW Capture
-        hookRaw50MP(lpparam);
-
-        // 4. Leica Authentic & Vibrant Profiles + Leica Watermark
-        hookLeicaProfiles(lpparam);
-
-        // 5. Dual-Camera Concurrent Stream (Director Mode)
-        hookDualVideo(lpparam);
-
-        // 6. Extended Pro Exposure Range (60s – 1/16000s)
-        hookShutterSpeed(lpparam);
-
-        // 7. Complete Thermal Warning & Forced Shutdown Bypass
-        hookThermalBypass(lpparam);
-
-        // 8. 50MP Normal Photo — MediaTek ISP remosaic in standard photo mode
-        hookHighResPhoto(lpparam);
-
-        // 9. Pro Video LOG Profile
-        hookVideoLog(lpparam);
-
-        // 10. Cinematic MiMovie Widescreen (2.39:1)
-        hookMiMovie(lpparam);
-
-        // 11. Video Teleprompter
-        hookVideoPrompter(lpparam);
-
-        // 12. Focus Peaking & Zebra Exposure Assist
-        hookFocusPeakingZebra(lpparam);
-
-        // 13. Motion Tracking Focus (AI Eye & Subject Auto-Tracking)
-        hookTrackFocus(lpparam);
-
-        // 14. Document Scanner Mode (Mode 186)
-        hookDocumentMode(lpparam);
-
-        // 15. Directional Audio Zoom & Bluetooth Headset Mic
-        hookAudioMic(lpparam);
+        // Only install feature hooks whose toggles are enabled so disabled features
+        // never touch Camera2/video session pipelines (fixes AOSP/Evolution X video preview freeze)
+        if (enable4k60) hook4K60FPS(lpparam);
+        if (enableBitrate) hookCinematicBitrate(lpparam);
+        if (enableRaw) hookRaw50MP(lpparam);
+        if (enableLeica) hookLeicaProfiles(lpparam);
+        if (enableDualVideo) hookDualVideo(lpparam);
+        if (enableShutter) hookShutterSpeed(lpparam);
+        if (enableDisableThermal) hookThermalBypass(lpparam);
+        if (enableHighResPhoto) hookHighResPhoto(lpparam);
+        if (enableLogFormat) hookVideoLog(lpparam);
+        if (enableMiMovie) hookMiMovie(lpparam);
+        if (enablePrompter) hookVideoPrompter(lpparam);
+        if (enableFocusPeak) hookFocusPeakingZebra(lpparam);
+        if (enableTrackFocus) hookTrackFocus(lpparam);
+        if (enableDocMode) hookDocumentMode(lpparam);
+        if (enableAudioMic) hookAudioMic(lpparam);
 
         // 16. Framework-level hooks (work across ALL camera apps on AOSP)
         hookFrameworkLevel(lpparam);
@@ -725,6 +698,9 @@ public class HookMain implements IXposedHookLoadPackage {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                     if (!enableRaw) return;
+                    int mode = getCurrentCameraMode(lpparam.classLoader);
+                    // Never spoof RAW support in Video (162), Pro Video (180), or Dual Video (204)
+                    if (mode == 162 || mode == 180 || mode == 204) return;
                     param.setResult(true);
                 }
             };
@@ -1575,6 +1551,7 @@ public class HookMain implements IXposedHookLoadPackage {
             XC_MethodHook sizeListHook = new XC_MethodHook() {
                 @Override
                 protected void afterHookedMethod(MethodHookParam param) throws Throwable {
+                    if (!enableHighResPhoto) return;
                     // Strictly check that this is the main rear camera (Camera 0)
                     try {
                         Object caps = param.thisObject;
@@ -1744,6 +1721,7 @@ public class HookMain implements IXposedHookLoadPackage {
                     XposedBridge.hookAllMethods(crbClass, "applyCinematicVideo", new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                            if (!enableMiMovie) return;
                             if (param.args.length >= 2 && param.args[1] != null) {
                                 Object caps = param.args[1];
                                 try {
@@ -1810,8 +1788,8 @@ public class HookMain implements IXposedHookLoadPackage {
                 if (!enableFocusPeak) return;
                 int mode = getCurrentCameraMode(lpparam.classLoader);
                 // Peaking and exposure zebra are manual assists for Pro Photo (167) and Pro Video (180)
+                // Leave stock behavior untouched in other modes (e.g. Video 162) instead of forcing false
                 if (mode != 167 && mode != 180) {
-                    param.setResult(false);
                     return;
                 }
                 param.setResult(true);
@@ -1833,13 +1811,13 @@ public class HookMain implements IXposedHookLoadPackage {
             }
             Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
             if (utilClass != null) {
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {}
+                if (RomDetector.isMiuiOrHyperOs()) { try { XposedBridge.hookAllMethods(utilClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {} }
                 try { XposedBridge.hookAllMethods(utilClass, "isSupportFocusPeak", peakHook); } catch (Throwable ignored) {}
                 try { XposedBridge.hookAllMethods(utilClass, "isSupportExposureFeedback", peakHook); } catch (Throwable ignored) {}
             }
             Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
             if (capsClass != null) {
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {}
+                if (RomDetector.isMiuiOrHyperOs()) { try { XposedBridge.hookAllMethods(capsClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {} }
                 try { XposedBridge.hookAllMethods(capsClass, "isSupportFocusPeak", peakHook); } catch (Throwable ignored) {}
                 try { XposedBridge.hookAllMethods(capsClass, "isSupportExposureFeedback", peakHook); } catch (Throwable ignored) {}
             }
@@ -2118,7 +2096,7 @@ public class HookMain implements IXposedHookLoadPackage {
     // ==========================================
     private void hookFrameworkLevel(final XC_LoadPackage.LoadPackageParam lpparam) {
         // A. CameraCharacteristics universal hooks
-        try {
+        if (enableShutter || enable4k60) try {
             Class<?> charClass = XposedHelpers.findClassIfExists("android.hardware.camera2.CameraCharacteristics", lpparam.classLoader);
             if (charClass != null) {
                 XposedBridge.hookAllMethods(charClass, "get", new XC_MethodHook() {
@@ -2159,7 +2137,7 @@ public class HookMain implements IXposedHookLoadPackage {
         }
 
         // B. PowerManager thermal status bypass (AOSP / GCam)
-        try {
+        if (enableDisableThermal) try {
             Class<?> powerClass = XposedHelpers.findClassIfExists("android.os.PowerManager", lpparam.classLoader);
             if (powerClass != null) {
                 XposedBridge.hookAllMethods(powerClass, "getCurrentThermalStatus", new XC_MethodHook() {
@@ -2176,7 +2154,7 @@ public class HookMain implements IXposedHookLoadPackage {
         }
 
         // C. MediaRecorder bitrate for AOSP Camera2 / Open Camera
-        try {
+        if (enableBitrate) try {
             Class<?> recorderClass = XposedHelpers.findClassIfExists("android.media.MediaRecorder", lpparam.classLoader);
             if (recorderClass != null) {
                 XposedBridge.hookAllMethods(recorderClass, "setVideoEncodingBitRate", new XC_MethodHook() {
@@ -2197,7 +2175,7 @@ public class HookMain implements IXposedHookLoadPackage {
         }
 
         // D. CamcorderProfile 4K 60FPS
-        try {
+        if (enable4k60) try {
             final Class<?> profileClass = XposedHelpers.findClassIfExists("android.media.CamcorderProfile", lpparam.classLoader);
             if (profileClass != null) {
                 XposedBridge.hookAllMethods(profileClass, "hasProfile", new XC_MethodHook() {
@@ -2228,7 +2206,7 @@ public class HookMain implements IXposedHookLoadPackage {
         }
 
         // E. StreamConfigurationMap 4K output size injection (strictly isolated to video recording targets)
-        try {
+        if (enable4k60) try {
             Class<?> mapClass = XposedHelpers.findClassIfExists("android.hardware.camera2.params.StreamConfigurationMap", lpparam.classLoader);
             if (mapClass != null) {
                 XposedBridge.hookAllMethods(mapClass, "getOutputSizes", new XC_MethodHook() {
