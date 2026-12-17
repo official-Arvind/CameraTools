@@ -27,10 +27,15 @@ jobs:
           gradle-version: 9.8.1
 
       - name: Decode keystore
-        if: ${{ secrets.RELEASE_KEYSTORE != '' }}
+        env:
+          RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
         run: |
-          echo "${{ secrets.RELEASE_KEYSTORE }}" | base64 -d > ${{ runner.temp }}/release.keystore
-          echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+          if [ -n "$RELEASE_KEYSTORE" ]; then
+            echo "$RELEASE_KEYSTORE" | base64 -d > "${{ runner.temp }}/release.keystore"
+            echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "No RELEASE_KEYSTORE secret configured; falling back to debug signing."
+          fi
 
       - name: Build APKs
         env:
