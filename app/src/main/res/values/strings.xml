@@ -1,13 +1,13 @@
 <resources>
     <string name="app_name">CameraTools</string>
     <string name="app_subtitle">Xiaomi Redmi Note 12 Pro 5G (ruby)</string>
-    <string name="xposed_description">Camera and ISP Tweaks for Redmi Note 12 Pro 5G: 4K 60FPS, 150Mbps Bitrate, Pro RAW (DNG), 50MP Normal Photo, Leica Profiles, Dual Video, Long Exposure, Thermal Bypass.</string>
+    <string name="xposed_description">Camera and ISP Tweaks for Redmi Note 12 Pro 5G: 4K 60FPS, 100Mbps Bitrate, Pro RAW (DNG), 50MP Normal Photo, Leica Profiles, Dual Video, Long Exposure, Thermal Bypass.</string>
     
     <string name="title_4k60">4K 60FPS Video (Front &amp; Rear)</string>
     <string name="desc_4k60">Unlocks crystal clear 4K video recording up to 60 frames per second on both the main and selfie cameras.</string>
 
     <string name="title_bitrate">Ultra High Video Quality</string>
-    <string name="desc_bitrate">Increases video recording bitrate to 150 Mbps for sharper, blur-free details.</string>
+    <string name="desc_bitrate">Increases video recording bitrate to 100 Mbps (MT6877 hardware ceiling) for sharper, blur-free details.</string>
 
     <string name="title_raw">Pro RAW (DNG) Capture</string>
     <string name="desc_raw">Unlocks uncompressed 12.5MP native Bayer RAW (DNG) photos in Pro Mode without sharpening or noise reduction.</string>
@@ -42,8 +42,6 @@
     <string name="title_track_focus">AI Motion Tracking Focus</string>
     <string name="desc_track_focus">Automatically tracks and locks continuous focus on eyes, faces, and moving subjects in photos and videos.</string>
 
-    <string name="title_doc_mode">Document Scanner Mode</string>
-    <string name="desc_doc_mode">Adds a camera mode that automatically straightens documents, papers, and IDs to look like clean scans.</string>
 
     <string name="title_audio_mic">Directional Audio &amp; Bluetooth Mic</string>
     <string name="desc_audio_mic">Lets you use Bluetooth earbuds as your recording microphone and zooms audio towards what you zoom into.</string>

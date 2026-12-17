@@ -33,7 +33,6 @@ public class MainActivity extends Activity {
     private Switch swPrompter;
     private Switch swFocusPeak;
     private Switch swLeicaLenses;
-    private Switch swDocMode;
     private Switch swAudioMic;
 
     @Override
@@ -102,7 +101,6 @@ public class MainActivity extends Activity {
         swPrompter = findViewById(R.id.switch_prompter);
         swFocusPeak = findViewById(R.id.switch_focus_peak);
         swLeicaLenses = findViewById(R.id.switch_leica_lenses);
-        swDocMode = findViewById(R.id.switch_doc_mode);
         swAudioMic = findViewById(R.id.switch_audio_mic);
 
         // Ensure defaults are saved if any key is missing
@@ -122,7 +120,6 @@ public class MainActivity extends Activity {
         if (!prefs.contains(PrefProvider.KEY_FOCUS_PEAK)) { edInit.putBoolean(PrefProvider.KEY_FOCUS_PEAK, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_LEICA_LENSES)) { edInit.putBoolean(PrefProvider.KEY_LEICA_LENSES, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_TRACK_FOCUS)) { edInit.putBoolean(PrefProvider.KEY_TRACK_FOCUS, false); changed = true; }
-        if (!prefs.contains(PrefProvider.KEY_DOC_MODE)) { edInit.putBoolean(PrefProvider.KEY_DOC_MODE, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_AUDIO_MIC)) { edInit.putBoolean(PrefProvider.KEY_AUDIO_MIC, false); changed = true; }
         if (changed) {
             edInit.commit();
@@ -162,7 +159,7 @@ public class MainActivity extends Activity {
                 && swLeica.isChecked() && swDualVideo.isChecked() && swShutter.isChecked()
                 && swThermal.isChecked() && swHighResPhoto.isChecked() && swLogFormat.isChecked()
                 && swMiMovie.isChecked() && swPrompter.isChecked() && swFocusPeak.isChecked()
-                && swLeicaLenses.isChecked() && swDocMode.isChecked() && swAudioMic.isChecked();
+                && swLeicaLenses.isChecked() && swAudioMic.isChecked();
     }
 
     private void updateToggleAllButtonText(Button btn) {
@@ -185,7 +182,6 @@ public class MainActivity extends Activity {
         swPrompter.setChecked(prefs.getBoolean(PrefProvider.KEY_PROMPTER, false));
         swFocusPeak.setChecked(prefs.getBoolean(PrefProvider.KEY_FOCUS_PEAK, false));
         swLeicaLenses.setChecked(prefs.getBoolean(PrefProvider.KEY_TRACK_FOCUS, prefs.getBoolean(PrefProvider.KEY_LEICA_LENSES, false)));
-        swDocMode.setChecked(prefs.getBoolean(PrefProvider.KEY_DOC_MODE, false));
         swAudioMic.setChecked(prefs.getBoolean(PrefProvider.KEY_AUDIO_MIC, false));
     }
 
@@ -205,7 +201,6 @@ public class MainActivity extends Activity {
         swPrompter.setOnCheckedChangeListener(listener);
         swFocusPeak.setOnCheckedChangeListener(listener);
         swLeicaLenses.setOnCheckedChangeListener(listener);
-        swDocMode.setOnCheckedChangeListener(listener);
         swAudioMic.setOnCheckedChangeListener(listener);
     }
 
@@ -237,7 +232,6 @@ public class MainActivity extends Activity {
                 ed.putBoolean(PrefProvider.KEY_TRACK_FOCUS, isChecked);
                 ed.putBoolean(PrefProvider.KEY_LEICA_LENSES, isChecked);
             }
-            else if (id == R.id.switch_doc_mode) ed.putBoolean(PrefProvider.KEY_DOC_MODE, isChecked);
             else if (id == R.id.switch_audio_mic) ed.putBoolean(PrefProvider.KEY_AUDIO_MIC, isChecked);
             ed.commit();
             makePrefsWorldReadable();
@@ -416,7 +410,6 @@ public class MainActivity extends Activity {
         swPrompter.setChecked(state);
         swFocusPeak.setChecked(state);
         swLeicaLenses.setChecked(state);
-        swDocMode.setChecked(state);
         swAudioMic.setChecked(state);
         prefs.edit()
             .putBoolean(PrefProvider.KEY_4K60, state)
@@ -433,7 +426,6 @@ public class MainActivity extends Activity {
             .putBoolean(PrefProvider.KEY_FOCUS_PEAK, state)
             .putBoolean(PrefProvider.KEY_LEICA_LENSES, state)
             .putBoolean(PrefProvider.KEY_TRACK_FOCUS, state)
-            .putBoolean(PrefProvider.KEY_DOC_MODE, state)
             .putBoolean(PrefProvider.KEY_AUDIO_MIC, state)
             .commit();
         makePrefsWorldReadable();

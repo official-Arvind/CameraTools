@@ -33,7 +33,6 @@ public class HookMain implements IXposedHookLoadPackage {
     private volatile boolean enablePrompter = false;
     private volatile boolean enableFocusPeak = false;
     private volatile boolean enableTrackFocus = false;
-    private volatile boolean enableDocMode = false;
     private volatile boolean enableAudioMic = false;
 
     private XSharedPreferences xsp;
@@ -88,7 +87,6 @@ public class HookMain implements IXposedHookLoadPackage {
         if (enablePrompter) hookVideoPrompter(lpparam);
         if (enableFocusPeak) hookFocusPeakingZebra(lpparam);
         if (enableTrackFocus) hookTrackFocus(lpparam);
-        if (enableDocMode) hookDocumentMode(lpparam);
         if (enableAudioMic) hookAudioMic(lpparam);
 
         // 16. Framework-level hooks (work across ALL camera apps on AOSP)
@@ -120,7 +118,6 @@ public class HookMain implements IXposedHookLoadPackage {
                 enablePrompter = xsp.getBoolean(PrefProvider.KEY_PROMPTER, false);
                 enableFocusPeak = xsp.getBoolean(PrefProvider.KEY_FOCUS_PEAK, false);
                 enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, xsp.getBoolean(PrefProvider.KEY_LEICA_LENSES, false));
-                enableDocMode = xsp.getBoolean(PrefProvider.KEY_DOC_MODE, false);
                 enableAudioMic = xsp.getBoolean(PrefProvider.KEY_AUDIO_MIC, false);
                 loaded = true;
                 XposedBridge.log("[" + TAG + "] Preferences successfully loaded via LSPosed RemotePreferences (API 93)");
@@ -138,7 +135,7 @@ public class HookMain implements IXposedHookLoadPackage {
                 ", raw=" + enableRaw + ", leica=" + enableLeica + ", dual=" + enableDualVideo + ", shutter=" + enableShutter +
                 ", thermalBypass=" + enableDisableThermal + ", 50MP=" + enableHighResPhoto +
                 ", log=" + enableLogFormat + ", mimovie=" + enableMiMovie + ", prompter=" + enablePrompter +
-                ", focusPeak=" + enableFocusPeak + ", trackFocus=" + enableTrackFocus + ", docMode=" + enableDocMode +
+                ", focusPeak=" + enableFocusPeak + ", trackFocus=" + enableTrackFocus +
                 ", audioMic=" + enableAudioMic);
     }
 
@@ -177,7 +174,6 @@ public class HookMain implements IXposedHookLoadPackage {
                             else if (PrefProvider.KEY_PROMPTER.equals(name)) enablePrompter = val;
                             else if (PrefProvider.KEY_FOCUS_PEAK.equals(name)) enableFocusPeak = val;
                             else if (PrefProvider.KEY_TRACK_FOCUS.equals(name) || PrefProvider.KEY_LEICA_LENSES.equals(name)) enableTrackFocus = val;
-                            else if (PrefProvider.KEY_DOC_MODE.equals(name)) enableDocMode = val;
                             else if (PrefProvider.KEY_AUDIO_MIC.equals(name)) enableAudioMic = val;
                         }
                         eventType = parser.next();
@@ -213,7 +209,6 @@ public class HookMain implements IXposedHookLoadPackage {
                     enablePrompter = xsp.getBoolean(PrefProvider.KEY_PROMPTER, enablePrompter);
                     enableFocusPeak = xsp.getBoolean(PrefProvider.KEY_FOCUS_PEAK, enableFocusPeak);
                     enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, xsp.getBoolean(PrefProvider.KEY_LEICA_LENSES, enableTrackFocus));
-                    enableDocMode = xsp.getBoolean(PrefProvider.KEY_DOC_MODE, enableDocMode);
                     enableAudioMic = xsp.getBoolean(PrefProvider.KEY_AUDIO_MIC, enableAudioMic);
                     loaded = true;
                 }
@@ -246,7 +241,6 @@ public class HookMain implements IXposedHookLoadPackage {
                         enablePrompter = b.getBoolean(PrefProvider.KEY_PROMPTER, enablePrompter);
                         enableFocusPeak = b.getBoolean(PrefProvider.KEY_FOCUS_PEAK, enableFocusPeak);
                         enableTrackFocus = b.getBoolean(PrefProvider.KEY_TRACK_FOCUS, b.getBoolean(PrefProvider.KEY_LEICA_LENSES, enableTrackFocus));
-                        enableDocMode = b.getBoolean(PrefProvider.KEY_DOC_MODE, enableDocMode);
                         enableAudioMic = b.getBoolean(PrefProvider.KEY_AUDIO_MIC, enableAudioMic);
                         XposedBridge.log("[" + TAG + "] Preferences updated via ContentProvider fallback");
                     }
@@ -1865,66 +1859,6 @@ public class HookMain implements IXposedHookLoadPackage {
         }
     }
 
-    // ==========================================
-    // 14. Document Scanner Mode (Mode 186) Hook
-    // ==========================================
-    private void hookDocumentMode(final XC_LoadPackage.LoadPackageParam lpparam) {
-        XC_MethodHook docHook = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                if (!enableDocMode) return;
-                param.setResult(true);
-            }
-        };
-
-        try {
-            Class<?> docEntry = XposedHelpers.findClassIfExists("com.android.camera.features.mode.doc.DocModuleEntry", lpparam.classLoader);
-            if (docEntry != null) {
-                try { XposedBridge.hookAllMethods(docEntry, "support", docHook); } catch (Throwable ignored) {}
-            }
-            Class<?> dataItemFeature = XposedHelpers.findClassIfExists("o000Oo0.OooO00o", lpparam.classLoader);
-            if (dataItemFeature != null) {
-                try { XposedBridge.hookAllMethods(dataItemFeature, "o00o0oO0", docHook); } catch (Throwable ignored) {}
-            }
-            Class<?> commonClass = XposedHelpers.findClassIfExists("com.mi.device.Common", lpparam.classLoader);
-            if (commonClass != null) {
-                try { XposedBridge.hookAllMethods(commonClass, "o00o0oO0", docHook); } catch (Throwable ignored) {}
-            }
-            Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
-            if (rubyClass != null) {
-                try { XposedBridge.hookAllMethods(rubyClass, "o00o0oO0", docHook); } catch (Throwable ignored) {}
-            }
-            Class<?> globalClass = XposedHelpers.findClassIfExists("com.android.camera.data.data.global.DataItemGlobal", lpparam.classLoader);
-            if (globalClass != null) {
-                XposedBridge.hookAllMethods(globalClass, "getSortModes", new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enableDocMode) return;
-                        Object res = param.getResult();
-                        if (res instanceof int[]) {
-                            int[] modes = (int[]) res;
-                            boolean hasDoc = false;
-                            for (int m : modes) {
-                                if (m == 186) {
-                                    hasDoc = true;
-                                    break;
-                                }
-                            }
-                            if (!hasDoc) {
-                                int[] newModes = new int[modes.length + 1];
-                                System.arraycopy(modes, 0, newModes, 0, modes.length);
-                                newModes[modes.length] = 186; // Mode 186 = Document Mode
-                                param.setResult(newModes);
-                            }
-                        }
-                    }
-                });
-            }
-            XposedBridge.log("[" + TAG + "] Document Scanner Mode (Mode 186) hooks installed");
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook DocumentMode failed: " + t.getMessage());
-        }
-    }
 
     // ==========================================
     // 15. Directional Audio Zoom & Bluetooth Headset Mic Hook

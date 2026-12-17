@@ -216,7 +216,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="150 Mbps HEVC"
+                            android:text="100 Mbps HEVC"
                             android:textSize="11sp"
                             android:textStyle="bold"
                             android:textColor="@color/accent_purple"
@@ -939,68 +939,6 @@
                     android:layout_marginTop="10dp" />
             </LinearLayout>
 
-            <!-- Card 14: Document Scanner Mode -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_doc_mode"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/title_doc_mode"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="AUTO DE-SKEW &amp; ENHANCE"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/accent_blue"
-                            android:background="@drawable/pill_cyan"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:layout_marginTop="4dp" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/switch_doc_mode"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true" />
-                </RelativeLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/desc_doc_mode"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_secondary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:layout_marginTop="10dp" />
-            </LinearLayout>
 
             <!-- Card 15: Directional Audio & Bluetooth Mic -->
             <LinearLayout

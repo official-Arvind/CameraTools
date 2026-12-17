@@ -34,7 +34,6 @@ public class PrefProvider extends ContentProvider {
     public static final String KEY_FOCUS_PEAK = "pref_focus_peak";
     public static final String KEY_LEICA_LENSES = "pref_leica_lenses";
     public static final String KEY_TRACK_FOCUS = "pref_track_focus";
-    public static final String KEY_DOC_MODE = "pref_doc_mode";
     public static final String KEY_AUDIO_MIC = "pref_audio_mic";
 
     @Override
@@ -129,7 +128,6 @@ public class PrefProvider extends ContentProvider {
             b.putBoolean(KEY_FOCUS_PEAK, map.containsKey(KEY_FOCUS_PEAK) ? map.get(KEY_FOCUS_PEAK) : false);
             b.putBoolean(KEY_LEICA_LENSES, map.containsKey(KEY_LEICA_LENSES) ? map.get(KEY_LEICA_LENSES) : false);
             b.putBoolean(KEY_TRACK_FOCUS, map.containsKey(KEY_TRACK_FOCUS) ? map.get(KEY_TRACK_FOCUS) : (map.containsKey(KEY_LEICA_LENSES) ? map.get(KEY_LEICA_LENSES) : false));
-            b.putBoolean(KEY_DOC_MODE, map.containsKey(KEY_DOC_MODE) ? map.get(KEY_DOC_MODE) : false);
             b.putBoolean(KEY_AUDIO_MIC, map.containsKey(KEY_AUDIO_MIC) ? map.get(KEY_AUDIO_MIC) : false);
             return b;
         } else if ("get_boolean".equals(method)) {
