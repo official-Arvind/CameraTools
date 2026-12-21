@@ -4,6 +4,23 @@ All notable changes to the **CameraTools** project are documented in this file.
 
 ---
 
+## [1.3.4-beta] - 2026-12-21
+
+### Fixed & Improved
+- **Dual-Camera Video now works out of the box (no Magisk module needed):** CameraTools uses root to dynamically patch your device's own camera HAL libraries on the fly and persists the fix across reboots. Works on Stock MIUI, HyperOS, and custom ROMs like Evolution X.
+- **Full Evolution X (`5.1.001110.x`) support:** Added automatic version detection so hooks like Teleprompter, Focus Peaking, AI Motion Tracking Focus, and Leica Watermark work properly on both Stock HyperOS (`5.1.001370.x`) and Evolution X MiuiCamera ports without crashing.
+- **Fixed camera crashes & video preview freeze:** Cleaned up broken hooks and guarded disabled toggles so switching modes or recording video never freezes or crashes.
+- **Cleaner Leica experience:** Kept the real **Custom Film Watermark** and Leica UI styling, and hid the non-functional Authentic/Vibrant top bar button (since `ruby` does not have Leica 3D LUTs).
+
+### Removed (Hardware Limitations on Redmi Note 12 Pro 5G)
+Every switch in CameraTools was live-tested on real hardware, and features that don't actually work on `ruby` were removed so there are zero fake toggles:
+- **4K 60FPS Video:** The Dimensity 1080 encoder caps saved 4K video at 30fps even when the preview runs at 60fps.
+- **Pro Video LOG Profile:** Not supported by `ruby` camera libraries (saved normal Rec.709 video).
+- **60s Pro Shutter:** Hardware sensor driver caps manual shutter at 30s (already available in stock Pro mode).
+- **Directional Audio Zoom & Bluetooth Mic:** Removed non-functional toggle (`ruby` only has 2 microphones).
+
+---
+
 ## [v1.3.3] - 2026-11-19 (Evolution X Video Preview Freeze Fix, HAL Tag Guard & Codec2 Clamping)
 
 ### 🐛 Critical Bug Fixes & Video Subsystem Stability (Issue #9)

@@ -19,21 +19,16 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     private SharedPreferences prefs;
-
-    private Switch sw4k60;
     private Switch swBitrate;
     private Switch swRaw;
     private Switch swLeica;
     private Switch swDualVideo;
-    private Switch swShutter;
     private Switch swThermal;
     private Switch swHighResPhoto;
-    private Switch swLogFormat;
     private Switch swMiMovie;
     private Switch swPrompter;
     private Switch swFocusPeak;
-    private Switch swLeicaLenses;
-    private Switch swAudioMic;
+    private Switch swTrackFocus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -87,40 +82,30 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             prefs = deCtx.getSharedPreferences(PrefProvider.PREFS_NAME, Context.MODE_PRIVATE);
         }
-
-        sw4k60 = findViewById(R.id.switch_4k60);
         swBitrate = findViewById(R.id.switch_bitrate);
         swRaw = findViewById(R.id.switch_raw);
         swLeica = findViewById(R.id.switch_leica);
         swDualVideo = findViewById(R.id.switch_dual_video);
-        swShutter = findViewById(R.id.switch_shutter);
         swThermal = findViewById(R.id.switch_thermal);
         swHighResPhoto = findViewById(R.id.switch_high_res_photo);
-        swLogFormat = findViewById(R.id.switch_log_format);
         swMiMovie = findViewById(R.id.switch_mimovie);
         swPrompter = findViewById(R.id.switch_prompter);
         swFocusPeak = findViewById(R.id.switch_focus_peak);
-        swLeicaLenses = findViewById(R.id.switch_leica_lenses);
-        swAudioMic = findViewById(R.id.switch_audio_mic);
+        swTrackFocus = findViewById(R.id.switch_track_focus);
 
         // Ensure defaults are saved if any key is missing
         SharedPreferences.Editor edInit = prefs.edit();
         boolean changed = false;
-        if (!prefs.contains(PrefProvider.KEY_4K60)) { edInit.putBoolean(PrefProvider.KEY_4K60, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_BITRATE)) { edInit.putBoolean(PrefProvider.KEY_BITRATE, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_RAW)) { edInit.putBoolean(PrefProvider.KEY_RAW, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_LEICA)) { edInit.putBoolean(PrefProvider.KEY_LEICA, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_DUAL_VIDEO)) { edInit.putBoolean(PrefProvider.KEY_DUAL_VIDEO, false); changed = true; }
-        if (!prefs.contains(PrefProvider.KEY_SHUTTER)) { edInit.putBoolean(PrefProvider.KEY_SHUTTER, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_DISABLE_THERMAL)) { edInit.putBoolean(PrefProvider.KEY_DISABLE_THERMAL, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_HIGH_RES_PHOTO)) { edInit.putBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, false); changed = true; }
-        if (!prefs.contains(PrefProvider.KEY_LOG_FORMAT)) { edInit.putBoolean(PrefProvider.KEY_LOG_FORMAT, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_MIMOVIE)) { edInit.putBoolean(PrefProvider.KEY_MIMOVIE, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_PROMPTER)) { edInit.putBoolean(PrefProvider.KEY_PROMPTER, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_FOCUS_PEAK)) { edInit.putBoolean(PrefProvider.KEY_FOCUS_PEAK, false); changed = true; }
-        if (!prefs.contains(PrefProvider.KEY_LEICA_LENSES)) { edInit.putBoolean(PrefProvider.KEY_LEICA_LENSES, false); changed = true; }
         if (!prefs.contains(PrefProvider.KEY_TRACK_FOCUS)) { edInit.putBoolean(PrefProvider.KEY_TRACK_FOCUS, false); changed = true; }
-        if (!prefs.contains(PrefProvider.KEY_AUDIO_MIC)) { edInit.putBoolean(PrefProvider.KEY_AUDIO_MIC, false); changed = true; }
         if (changed) {
             edInit.commit();
         }
@@ -155,11 +140,10 @@ public class MainActivity extends Activity {
     }
 
     private boolean areAllEnabled() {
-        return sw4k60.isChecked() && swBitrate.isChecked() && swRaw.isChecked()
-                && swLeica.isChecked() && swDualVideo.isChecked() && swShutter.isChecked()
-                && swThermal.isChecked() && swHighResPhoto.isChecked() && swLogFormat.isChecked()
-                && swMiMovie.isChecked() && swPrompter.isChecked() && swFocusPeak.isChecked()
-                && swLeicaLenses.isChecked() && swAudioMic.isChecked();
+        return swBitrate.isChecked() && swRaw.isChecked()
+                && swLeica.isChecked() && swDualVideo.isChecked()
+                && swThermal.isChecked() && swHighResPhoto.isChecked()
+                && swMiMovie.isChecked() && swPrompter.isChecked() && swFocusPeak.isChecked();
     }
 
     private void updateToggleAllButtonText(Button btn) {
@@ -169,39 +153,30 @@ public class MainActivity extends Activity {
     }
 
     private void loadPreferences() {
-        sw4k60.setChecked(prefs.getBoolean(PrefProvider.KEY_4K60, false));
         swBitrate.setChecked(prefs.getBoolean(PrefProvider.KEY_BITRATE, false));
         swRaw.setChecked(prefs.getBoolean(PrefProvider.KEY_RAW, false));
         swLeica.setChecked(prefs.getBoolean(PrefProvider.KEY_LEICA, false));
         swDualVideo.setChecked(prefs.getBoolean(PrefProvider.KEY_DUAL_VIDEO, false));
-        swShutter.setChecked(prefs.getBoolean(PrefProvider.KEY_SHUTTER, false));
         swThermal.setChecked(prefs.getBoolean(PrefProvider.KEY_DISABLE_THERMAL, false));
         swHighResPhoto.setChecked(prefs.getBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, false));
-        swLogFormat.setChecked(prefs.getBoolean(PrefProvider.KEY_LOG_FORMAT, false));
         swMiMovie.setChecked(prefs.getBoolean(PrefProvider.KEY_MIMOVIE, false));
         swPrompter.setChecked(prefs.getBoolean(PrefProvider.KEY_PROMPTER, false));
         swFocusPeak.setChecked(prefs.getBoolean(PrefProvider.KEY_FOCUS_PEAK, false));
-        swLeicaLenses.setChecked(prefs.getBoolean(PrefProvider.KEY_TRACK_FOCUS, prefs.getBoolean(PrefProvider.KEY_LEICA_LENSES, false)));
-        swAudioMic.setChecked(prefs.getBoolean(PrefProvider.KEY_AUDIO_MIC, false));
     }
 
     private void setupListeners() {
         final Button btnEnableAll = findViewById(R.id.btn_enable_all);
         CompoundButtonListener listener = new CompoundButtonListener(btnEnableAll);
-        sw4k60.setOnCheckedChangeListener(listener);
         swBitrate.setOnCheckedChangeListener(listener);
         swRaw.setOnCheckedChangeListener(listener);
         swLeica.setOnCheckedChangeListener(listener);
         swDualVideo.setOnCheckedChangeListener(listener);
-        swShutter.setOnCheckedChangeListener(listener);
         swThermal.setOnCheckedChangeListener(listener);
         swHighResPhoto.setOnCheckedChangeListener(listener);
-        swLogFormat.setOnCheckedChangeListener(listener);
         swMiMovie.setOnCheckedChangeListener(listener);
         swPrompter.setOnCheckedChangeListener(listener);
         swFocusPeak.setOnCheckedChangeListener(listener);
-        swLeicaLenses.setOnCheckedChangeListener(listener);
-        swAudioMic.setOnCheckedChangeListener(listener);
+        swTrackFocus.setOnCheckedChangeListener(listener);
     }
 
     private class CompoundButtonListener implements android.widget.CompoundButton.OnCheckedChangeListener {
@@ -216,23 +191,21 @@ public class MainActivity extends Activity {
             buttonView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
             SharedPreferences.Editor ed = prefs.edit();
             int id = buttonView.getId();
-            if (id == R.id.switch_4k60) ed.putBoolean(PrefProvider.KEY_4K60, isChecked);
-            else if (id == R.id.switch_bitrate) ed.putBoolean(PrefProvider.KEY_BITRATE, isChecked);
+            if (id == R.id.switch_bitrate) ed.putBoolean(PrefProvider.KEY_BITRATE, isChecked);
             else if (id == R.id.switch_raw) ed.putBoolean(PrefProvider.KEY_RAW, isChecked);
             else if (id == R.id.switch_leica) ed.putBoolean(PrefProvider.KEY_LEICA, isChecked);
-            else if (id == R.id.switch_dual_video) ed.putBoolean(PrefProvider.KEY_DUAL_VIDEO, isChecked);
-            else if (id == R.id.switch_shutter) ed.putBoolean(PrefProvider.KEY_SHUTTER, isChecked);
+            else if (id == R.id.switch_dual_video) {
+                ed.putBoolean(PrefProvider.KEY_DUAL_VIDEO, isChecked);
+                syncDualCamHalAsync(isChecked);
+            }
             else if (id == R.id.switch_thermal) ed.putBoolean(PrefProvider.KEY_DISABLE_THERMAL, isChecked);
             else if (id == R.id.switch_high_res_photo) ed.putBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, isChecked);
-            else if (id == R.id.switch_log_format) ed.putBoolean(PrefProvider.KEY_LOG_FORMAT, isChecked);
             else if (id == R.id.switch_mimovie) ed.putBoolean(PrefProvider.KEY_MIMOVIE, isChecked);
             else if (id == R.id.switch_prompter) ed.putBoolean(PrefProvider.KEY_PROMPTER, isChecked);
             else if (id == R.id.switch_focus_peak) ed.putBoolean(PrefProvider.KEY_FOCUS_PEAK, isChecked);
-            else if (id == R.id.switch_leica_lenses) {
+            else if (id == R.id.switch_track_focus) {
                 ed.putBoolean(PrefProvider.KEY_TRACK_FOCUS, isChecked);
-                ed.putBoolean(PrefProvider.KEY_LEICA_LENSES, isChecked);
             }
-            else if (id == R.id.switch_audio_mic) ed.putBoolean(PrefProvider.KEY_AUDIO_MIC, isChecked);
             ed.commit();
             makePrefsWorldReadable();
             updateToggleAllButtonText(btnToggle);
@@ -264,6 +237,27 @@ public class MainActivity extends Activity {
                 } catch (Throwable ignored) {}
             }
         } catch (Throwable ignored) {}
+    }
+
+    private void syncDualCamHalAsync(final boolean enable) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                final boolean ok = enable
+                        ? HalPatcher.enableDualCamHal(MainActivity.this, getSuPath())
+                        : HalPatcher.disableDualCamHal(getSuPath());
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (enable && ok) {
+                            Toast.makeText(MainActivity.this, "Dual-Camera HAL patch applied via Root!", Toast.LENGTH_SHORT).show();
+                        } else if (!enable && ok) {
+                            Toast.makeText(MainActivity.this, "Dual-Camera HAL restored to stock", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private static String getSuPath() {
@@ -397,36 +391,27 @@ public class MainActivity extends Activity {
     }
 
     private void setAll(boolean state) {
-        sw4k60.setChecked(state);
         swBitrate.setChecked(state);
         swRaw.setChecked(state);
         swLeica.setChecked(state);
         swDualVideo.setChecked(state);
-        swShutter.setChecked(state);
         swThermal.setChecked(state);
         swHighResPhoto.setChecked(state);
-        swLogFormat.setChecked(state);
         swMiMovie.setChecked(state);
         swPrompter.setChecked(state);
         swFocusPeak.setChecked(state);
-        swLeicaLenses.setChecked(state);
-        swAudioMic.setChecked(state);
+        swTrackFocus.setChecked(state);
         prefs.edit()
-            .putBoolean(PrefProvider.KEY_4K60, state)
             .putBoolean(PrefProvider.KEY_BITRATE, state)
             .putBoolean(PrefProvider.KEY_RAW, state)
             .putBoolean(PrefProvider.KEY_LEICA, state)
             .putBoolean(PrefProvider.KEY_DUAL_VIDEO, state)
-            .putBoolean(PrefProvider.KEY_SHUTTER, state)
             .putBoolean(PrefProvider.KEY_DISABLE_THERMAL, state)
             .putBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, state)
-            .putBoolean(PrefProvider.KEY_LOG_FORMAT, state)
             .putBoolean(PrefProvider.KEY_MIMOVIE, state)
             .putBoolean(PrefProvider.KEY_PROMPTER, state)
             .putBoolean(PrefProvider.KEY_FOCUS_PEAK, state)
-            .putBoolean(PrefProvider.KEY_LEICA_LENSES, state)
             .putBoolean(PrefProvider.KEY_TRACK_FOCUS, state)
-            .putBoolean(PrefProvider.KEY_AUDIO_MIC, state)
             .commit();
         makePrefsWorldReadable();
         Toast.makeText(this, state ? "All features activated" : "All features deactivated", Toast.LENGTH_SHORT).show();
@@ -437,6 +422,9 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 syncPrefsWithRoot(false);
+                if (prefs.getBoolean(PrefProvider.KEY_DUAL_VIDEO, false)) {
+                    HalPatcher.enableDualCamHal(MainActivity.this, getSuPath());
+                }
                 try {
                     Process p = Runtime.getRuntime().exec(new String[]{getSuPath(), "-c", "am force-stop com.android.camera; am force-stop com.miui.camera"});
                     try { p.getInputStream().close(); } catch (Throwable ignored) {}

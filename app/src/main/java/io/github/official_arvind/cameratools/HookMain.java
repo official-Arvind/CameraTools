@@ -20,20 +20,42 @@ public class HookMain implements IXposedHookLoadPackage {
     private static final String TAG = "CameraTools";
 
     // Feature toggles (defaulting to false as requested)
-    private volatile boolean enable4k60 = false;
     private volatile boolean enableBitrate = false;
     private volatile boolean enableRaw = false;
     private volatile boolean enableLeica = false;
     private volatile boolean enableDualVideo = false;
-    private volatile boolean enableShutter = false;
     private volatile boolean enableDisableThermal = false;
     private volatile boolean enableHighResPhoto = false; // opt-in — default OFF (requires camera restart to take effect)
-    private volatile boolean enableLogFormat = false;
     private volatile boolean enableMiMovie = false;
     private volatile boolean enablePrompter = false;
     private volatile boolean enableFocusPeak = false;
     private volatile boolean enableTrackFocus = false;
-    private volatile boolean enableAudioMic = false;
+
+
+    // Version-aware DataItemFeature profile (Stock HyperOS 5.1.001370.1 vs Evolution X 5.1.001110.5)
+    private String difClassName = "o000Oo0.OooO00o";
+    private String dif2ClassName = "o000Oo0.OooO0O0";
+    private String mLeicaTheme = "o0O0OOoo";
+    private String mPrompter = "o0O0o0o";
+    private String mFocusPeak = "o0O0ooOO";
+
+    private void resolveCameraProfile(ClassLoader cl) {
+        if (XposedHelpers.findClassIfExists("o000Oo0.OooO00o", cl) != null) {
+            difClassName = "o000Oo0.OooO00o";
+            dif2ClassName = "o000Oo0.OooO0O0";
+            mLeicaTheme = "o0O0OOoo";
+            mPrompter = "o0O0o0o";
+            mFocusPeak = "o0O0ooOO";
+            XposedBridge.log("[" + TAG + "] Detected MiuiCamera profile: HyperOS 5.1.001370.x (o000Oo0.OooO00o)");
+        } else if (XposedHelpers.findClassIfExists("OooO0OO.OooO0oO.OooO00o.OooO0OO", cl) != null) {
+            difClassName = "OooO0OO.OooO0oO.OooO00o.OooO0OO";
+            dif2ClassName = "OooO0OO.OooO0oO.OooO00o.OooO0o";
+            mLeicaTheme = "o0O0OOoO";
+            mPrompter = "o0O0o0o0";
+            mFocusPeak = "o0O0ooO0";
+            XposedBridge.log("[" + TAG + "] Detected MiuiCamera profile: Evolution X / MIUI 5.1.001110.x (OooO0OO.OooO0oO.OooO00o.OooO0OO)");
+        }
+    }
 
     private XSharedPreferences xsp;
 
@@ -63,6 +85,7 @@ public class HookMain implements IXposedHookLoadPackage {
 
         XposedBridge.log("[" + TAG + "] Hook loaded for " + lpparam.packageName + " (isXiaomi=" + isXiaomiCamera + ", isGCam=" + isGCam + ", romIsMiui=" + RomDetector.isMiuiOrHyperOs() + ")");
 
+        resolveCameraProfile(lpparam.classLoader);
         loadPreferences();
 
 
@@ -74,20 +97,16 @@ public class HookMain implements IXposedHookLoadPackage {
 
         // Only install feature hooks whose toggles are enabled so disabled features
         // never touch Camera2/video session pipelines (fixes AOSP/Evolution X video preview freeze)
-        if (enable4k60) hook4K60FPS(lpparam);
         if (enableBitrate) hookCinematicBitrate(lpparam);
         if (enableRaw) hookRaw50MP(lpparam);
         if (enableLeica) hookLeicaProfiles(lpparam);
         if (enableDualVideo) hookDualVideo(lpparam);
-        if (enableShutter) hookShutterSpeed(lpparam);
         if (enableDisableThermal) hookThermalBypass(lpparam);
         if (enableHighResPhoto) hookHighResPhoto(lpparam);
-        if (enableLogFormat) hookVideoLog(lpparam);
         if (enableMiMovie) hookMiMovie(lpparam);
         if (enablePrompter) hookVideoPrompter(lpparam);
         if (enableFocusPeak) hookFocusPeakingZebra(lpparam);
         if (enableTrackFocus) hookTrackFocus(lpparam);
-        if (enableAudioMic) hookAudioMic(lpparam);
 
         // 16. Framework-level hooks (work across ALL camera apps on AOSP)
         hookFrameworkLevel(lpparam);
@@ -105,20 +124,16 @@ public class HookMain implements IXposedHookLoadPackage {
             xsp.reload();
             Map<String, ?> all = xsp.getAll();
             if (all != null && !all.isEmpty()) {
-                enable4k60 = xsp.getBoolean(PrefProvider.KEY_4K60, false);
                 enableBitrate = xsp.getBoolean(PrefProvider.KEY_BITRATE, false);
                 enableRaw = xsp.getBoolean(PrefProvider.KEY_RAW, false);
                 enableLeica = xsp.getBoolean(PrefProvider.KEY_LEICA, false);
                 enableDualVideo = xsp.getBoolean(PrefProvider.KEY_DUAL_VIDEO, false);
-                enableShutter = xsp.getBoolean(PrefProvider.KEY_SHUTTER, false);
                 enableDisableThermal = xsp.getBoolean(PrefProvider.KEY_DISABLE_THERMAL, false);
                 enableHighResPhoto = xsp.getBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, false);
-                enableLogFormat = xsp.getBoolean(PrefProvider.KEY_LOG_FORMAT, false);
                 enableMiMovie = xsp.getBoolean(PrefProvider.KEY_MIMOVIE, false);
                 enablePrompter = xsp.getBoolean(PrefProvider.KEY_PROMPTER, false);
                 enableFocusPeak = xsp.getBoolean(PrefProvider.KEY_FOCUS_PEAK, false);
-                enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, xsp.getBoolean(PrefProvider.KEY_LEICA_LENSES, false));
-                enableAudioMic = xsp.getBoolean(PrefProvider.KEY_AUDIO_MIC, false);
+                enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, false);
                 loaded = true;
                 XposedBridge.log("[" + TAG + "] Preferences successfully loaded via LSPosed RemotePreferences (API 93)");
             }
@@ -131,12 +146,11 @@ public class HookMain implements IXposedHookLoadPackage {
             loaded = reloadPrefsDirect();
         }
 
-        XposedBridge.log("[" + TAG + "] Final Preferences applied: 4k60=" + enable4k60 + ", bitrate=" + enableBitrate +
-                ", raw=" + enableRaw + ", leica=" + enableLeica + ", dual=" + enableDualVideo + ", shutter=" + enableShutter +
+        XposedBridge.log("[" + TAG + "] Final Preferences applied: bitrate=" + enableBitrate +
+                ", raw=" + enableRaw + ", leica=" + enableLeica + ", dual=" + enableDualVideo +
                 ", thermalBypass=" + enableDisableThermal + ", 50MP=" + enableHighResPhoto +
-                ", log=" + enableLogFormat + ", mimovie=" + enableMiMovie + ", prompter=" + enablePrompter +
-                ", focusPeak=" + enableFocusPeak + ", trackFocus=" + enableTrackFocus +
-                ", audioMic=" + enableAudioMic);
+                ", mimovie=" + enableMiMovie + ", prompter=" + enablePrompter +
+                ", focusPeak=" + enableFocusPeak + ", trackFocus=" + enableTrackFocus);
     }
 
     private boolean reloadPrefsDirect() {
@@ -151,7 +165,6 @@ public class HookMain implements IXposedHookLoadPackage {
             new java.io.File("/data/data/io.github.official_arvind.cameratools/shared_prefs/camera_tools_prefs.xml")
         };
         for (java.io.File f : candidateFiles) {
-            XposedBridge.log("[" + TAG + "] Checking prefs file: " + f.getPath() + " exists=" + f.exists() + " canRead=" + f.canRead());
             if (f.exists() && f.canRead()) {
                 try (java.io.FileInputStream fis = new java.io.FileInputStream(f)) {
                     org.xmlpull.v1.XmlPullParser parser = android.util.Xml.newPullParser();
@@ -161,24 +174,20 @@ public class HookMain implements IXposedHookLoadPackage {
                         if (eventType == org.xmlpull.v1.XmlPullParser.START_TAG && "boolean".equals(parser.getName())) {
                             String name = parser.getAttributeValue(null, "name");
                             boolean val = Boolean.parseBoolean(parser.getAttributeValue(null, "value"));
-                            if (PrefProvider.KEY_4K60.equals(name)) enable4k60 = val;
-                            else if (PrefProvider.KEY_BITRATE.equals(name)) enableBitrate = val;
+                            if (PrefProvider.KEY_BITRATE.equals(name)) enableBitrate = val;
                             else if (PrefProvider.KEY_RAW.equals(name)) enableRaw = val;
                             else if (PrefProvider.KEY_LEICA.equals(name)) enableLeica = val;
                             else if (PrefProvider.KEY_DUAL_VIDEO.equals(name)) enableDualVideo = val;
-                            else if (PrefProvider.KEY_SHUTTER.equals(name)) enableShutter = val;
                             else if (PrefProvider.KEY_DISABLE_THERMAL.equals(name)) enableDisableThermal = val;
                             else if (PrefProvider.KEY_HIGH_RES_PHOTO.equals(name)) enableHighResPhoto = val;
-                            else if (PrefProvider.KEY_LOG_FORMAT.equals(name)) enableLogFormat = val;
                             else if (PrefProvider.KEY_MIMOVIE.equals(name)) enableMiMovie = val;
                             else if (PrefProvider.KEY_PROMPTER.equals(name)) enablePrompter = val;
                             else if (PrefProvider.KEY_FOCUS_PEAK.equals(name)) enableFocusPeak = val;
-                            else if (PrefProvider.KEY_TRACK_FOCUS.equals(name) || PrefProvider.KEY_LEICA_LENSES.equals(name)) enableTrackFocus = val;
-                            else if (PrefProvider.KEY_AUDIO_MIC.equals(name)) enableAudioMic = val;
+                            else if (PrefProvider.KEY_TRACK_FOCUS.equals(name)) enableTrackFocus = val;
                         }
                         eventType = parser.next();
                     }
-                    XposedBridge.log("[" + TAG + "] Direct XML prefs successfully parsed from " + f.getPath() + ": 4k60=" + enable4k60 + ", 50MP=" + enableHighResPhoto);
+                    XposedBridge.log("[" + TAG + "] Direct XML prefs successfully parsed from " + f.getPath() + ": 50MP=" + enableHighResPhoto);
                     return true;
                 } catch (Throwable t) {
                     XposedBridge.log("[" + TAG + "] Error parsing " + f.getPath() + ": " + t.getMessage());
@@ -196,20 +205,16 @@ public class HookMain implements IXposedHookLoadPackage {
                 xsp.reload();
                 Map<String, ?> all = xsp.getAll();
                 if (all != null && !all.isEmpty()) {
-                    enable4k60 = xsp.getBoolean(PrefProvider.KEY_4K60, enable4k60);
                     enableBitrate = xsp.getBoolean(PrefProvider.KEY_BITRATE, enableBitrate);
                     enableRaw = xsp.getBoolean(PrefProvider.KEY_RAW, enableRaw);
                     enableLeica = xsp.getBoolean(PrefProvider.KEY_LEICA, enableLeica);
                     enableDualVideo = xsp.getBoolean(PrefProvider.KEY_DUAL_VIDEO, enableDualVideo);
-                    enableShutter = xsp.getBoolean(PrefProvider.KEY_SHUTTER, enableShutter);
                     enableDisableThermal = xsp.getBoolean(PrefProvider.KEY_DISABLE_THERMAL, enableDisableThermal);
                     enableHighResPhoto = xsp.getBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, enableHighResPhoto);
-                    enableLogFormat = xsp.getBoolean(PrefProvider.KEY_LOG_FORMAT, enableLogFormat);
                     enableMiMovie = xsp.getBoolean(PrefProvider.KEY_MIMOVIE, enableMiMovie);
                     enablePrompter = xsp.getBoolean(PrefProvider.KEY_PROMPTER, enablePrompter);
                     enableFocusPeak = xsp.getBoolean(PrefProvider.KEY_FOCUS_PEAK, enableFocusPeak);
-                    enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, xsp.getBoolean(PrefProvider.KEY_LEICA_LENSES, enableTrackFocus));
-                    enableAudioMic = xsp.getBoolean(PrefProvider.KEY_AUDIO_MIC, enableAudioMic);
+                    enableTrackFocus = xsp.getBoolean(PrefProvider.KEY_TRACK_FOCUS, enableTrackFocus);
                     loaded = true;
                 }
             }
@@ -228,20 +233,16 @@ public class HookMain implements IXposedHookLoadPackage {
                     android.net.Uri uri = android.net.Uri.parse("content://io.github.official_arvind.cameratools.prefs");
                     android.os.Bundle b = cr.call(uri, "get_all", null, null);
                     if (b != null) {
-                        enable4k60 = b.getBoolean(PrefProvider.KEY_4K60, enable4k60);
                         enableBitrate = b.getBoolean(PrefProvider.KEY_BITRATE, enableBitrate);
                         enableRaw = b.getBoolean(PrefProvider.KEY_RAW, enableRaw);
                         enableLeica = b.getBoolean(PrefProvider.KEY_LEICA, enableLeica);
                         enableDualVideo = b.getBoolean(PrefProvider.KEY_DUAL_VIDEO, enableDualVideo);
-                        enableShutter = b.getBoolean(PrefProvider.KEY_SHUTTER, enableShutter);
                         enableDisableThermal = b.getBoolean(PrefProvider.KEY_DISABLE_THERMAL, enableDisableThermal);
                         enableHighResPhoto = b.getBoolean(PrefProvider.KEY_HIGH_RES_PHOTO, enableHighResPhoto);
-                        enableLogFormat = b.getBoolean(PrefProvider.KEY_LOG_FORMAT, enableLogFormat);
                         enableMiMovie = b.getBoolean(PrefProvider.KEY_MIMOVIE, enableMiMovie);
                         enablePrompter = b.getBoolean(PrefProvider.KEY_PROMPTER, enablePrompter);
                         enableFocusPeak = b.getBoolean(PrefProvider.KEY_FOCUS_PEAK, enableFocusPeak);
-                        enableTrackFocus = b.getBoolean(PrefProvider.KEY_TRACK_FOCUS, b.getBoolean(PrefProvider.KEY_LEICA_LENSES, enableTrackFocus));
-                        enableAudioMic = b.getBoolean(PrefProvider.KEY_AUDIO_MIC, enableAudioMic);
+                        enableTrackFocus = b.getBoolean(PrefProvider.KEY_TRACK_FOCUS, enableTrackFocus);
                         XposedBridge.log("[" + TAG + "] Preferences updated via ContentProvider fallback");
                     }
                 }
@@ -409,218 +410,6 @@ public class HookMain implements IXposedHookLoadPackage {
     }
 
     // ==========================================
-    // 1. 4K 60FPS
-    // ==========================================
-    private void hook4K60FPS(final XC_LoadPackage.LoadPackageParam lpparam) {
-        final String targetClass = "com.android.camera.data.data.config.ComponentConfigVideoQuality";
-        try {
-            Class<?> clazz = XposedHelpers.findClass(targetClass, lpparam.classLoader);
-
-            XposedBridge.hookAllMethods(clazz, "isSupport60FPS", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    if (param.args.length >= 2 && param.args[0] instanceof Integer && param.args[1] instanceof Integer) {
-                        int w = (Integer) param.args[0];
-                        int h = (Integer) param.args[1];
-                        if (w == 3840 && h == 2160) {
-                            param.setResult(true);
-                        }
-                    }
-                }
-            });
-
-            XposedBridge.hookAllMethods(clazz, "filterInByInitLimitationAndSpecifiedRange", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    if (param.args.length > 0 && param.args[0] instanceof Integer) {
-                        int quality = (Integer) param.args[0];
-                        // Allow 4K 60FPS (2108), 4K 30FPS (2106), and standard 4K (8) for both rear and front
-                        if (quality == 2108 || quality == 2106 || quality == 8) {
-                            param.setResult(true);
-                        }
-                    }
-                }
-            });
-
-            XposedBridge.hookAllMethods(clazz, "init4K", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    if (param.args.length >= 1 && param.args[0] instanceof List) {
-                        List list = (List) param.args[0];
-                        int mode = param.args.length > 1 && param.args[1] instanceof Integer ? (Integer) param.args[1] : 162;
-                        boolean has4k60 = false;
-                        boolean has4k30 = false;
-                        for (Object item : list) {
-                            try {
-                                Object val = XposedHelpers.getObjectField(item, "mValue");
-                                if ("8,60".equals(val) || (val != null && val.toString().contains("2108"))) {
-                                    has4k60 = true;
-                                }
-                                if ("8".equals(val) || "8,30".equals(val) || (val != null && val.toString().contains("2106"))) {
-                                    has4k30 = true;
-                                }
-                            } catch (Throwable ignored) {}
-                        }
-                        try {
-                            Method createMethod = null;
-                            for (Method m : param.thisObject.getClass().getDeclaredMethods()) {
-                                if (m.getName().equals("createNormalQuality") && m.getParameterTypes().length >= 4) {
-                                    createMethod = m;
-                                    break;
-                                }
-                            }
-                            if (createMethod != null) {
-                                createMethod.setAccessible(true);
-                                if (!has4k30) {
-                                    Object item30 = createMethod.invoke(param.thisObject, 8, mode, 162, 180);
-                                    if (item30 != null) list.add(0, item30);
-                                }
-                                if (!has4k60) {
-                                    Object item60 = createMethod.invoke(param.thisObject, 2108, mode, 162, 180);
-                                    if (item60 != null) list.add(item60);
-                                }
-                            }
-                        } catch (Throwable t) {
-                            XposedBridge.log("[" + TAG + "] init4K injection error: " + t.getMessage());
-                        }
-                    }
-                }
-            });
-
-            XposedBridge.hookAllMethods(clazz, "getSupportedVideoQualityList", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    Object res = param.getResult();
-                    if (res instanceof List) {
-                        List list = (List) res;
-                        boolean has4k60 = false;
-                        boolean has4k30 = false;
-                        for (Object item : list) {
-                            try {
-                                Object val = XposedHelpers.getObjectField(item, "mValue");
-                                if ("8,60".equals(val) || (val != null && val.toString().contains("2108"))) {
-                                    has4k60 = true;
-                                }
-                                if ("8".equals(val) || "8,30".equals(val) || (val != null && val.toString().contains("2106"))) {
-                                    has4k30 = true;
-                                }
-                            } catch (Throwable ignored) {}
-                        }
-                        try {
-                            Method createMethod = null;
-                            for (Method m : param.thisObject.getClass().getDeclaredMethods()) {
-                                if (m.getName().equals("createNormalQuality") && m.getParameterTypes().length >= 4) {
-                                    createMethod = m;
-                                    break;
-                                }
-                            }
-                            if (createMethod != null) {
-                                createMethod.setAccessible(true);
-                                // Inject 4K 30FPS and 4K 60FPS for both rear and front cameras
-                                if (!has4k30) {
-                                    Object item30 = createMethod.invoke(param.thisObject, 8, 162, 162, 180);
-                                    if (item30 != null) list.add(0, item30);
-                                }
-                                if (!has4k60) {
-                                    Object item60 = createMethod.invoke(param.thisObject, 2108, 162, 162, 180);
-                                    if (item60 != null) list.add(item60);
-                                }
-                            }
-                        } catch (Throwable ignored) {}
-                    }
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook 4K quality failed: " + t.getMessage());
-        }
-
-        // CameraCapabilities & CameraCapabilitiesUtil 4K quality unlock (unlocks front camera 4K support)
-        try {
-            XC_MethodHook videoQualitySupportHook = new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    if (param.args.length > 0 && param.args[0] instanceof Integer) {
-                        int q = (Integer) param.args[0];
-                        if (q == 8 || q == 2108 || q == 2106) {
-                            param.setResult(true);
-                        }
-                    }
-                }
-            };
-            Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
-            if (capsClass != null) {
-                XposedBridge.hookAllMethods(capsClass, "isSupportVideoQuality", videoQualitySupportHook);
-            }
-            Class<?> capsUtilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
-            if (capsUtilClass != null) {
-                XposedBridge.hookAllMethods(capsUtilClass, "isSupportVideoQuality", videoQualitySupportHook);
-            }
-        } catch (Throwable ignored) {}
-
-        // SubFPS toggle button
-        try {
-            Class<?> subFpsClass = XposedHelpers.findClass("com.android.camera.data.data.config.ComponentConfigVideoSubFPS", lpparam.classLoader);
-            XposedBridge.hookAllMethods(subFpsClass, "generateFPSItems", new XC_MethodHook() {
-                @Override
-                protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    if (param.args.length >= 1 && param.args[0] instanceof List) {
-                        List list = (List) param.args[0];
-                        boolean has60 = false;
-                        for (Object item : list) {
-                            try {
-                                Object val = XposedHelpers.getObjectField(item, "mValue");
-                                if ("60".equals(val)) {
-                                    has60 = true;
-                                    break;
-                                }
-                            } catch (Throwable ignored) {}
-                        }
-                        if (!has60) {
-                            try {
-                                Method createItemMethod = null;
-                                for (Method m : param.thisObject.getClass().getDeclaredMethods()) {
-                                    if (m.getName().equals("createFPSItem") && m.getParameterTypes().length == 1 && m.getParameterTypes()[0] == int.class) {
-                                        createItemMethod = m;
-                                        break;
-                                    }
-                                }
-                                if (createItemMethod != null) {
-                                    createItemMethod.setAccessible(true);
-                                    Object item60 = createItemMethod.invoke(param.thisObject, 60);
-                                    if (item60 != null) list.add(item60);
-                                }
-                            } catch (Throwable t) {
-                                XposedBridge.log("[" + TAG + "] SubFPS 60 insertion error: " + t.getMessage());
-                            }
-                        }
-                    }
-                }
-            });
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook SubFPS failed: " + t.getMessage());
-        }
-
-        try {
-            Class<?> dataItemConfig = XposedHelpers.findClass("com.android.camera.data.data.config.DataItemConfig", lpparam.classLoader);
-            XposedBridge.hookAllMethods(dataItemConfig, "supportVideoSubFPS", new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enable4k60) return;
-                    param.setResult(true);
-                }
-            });
-        } catch (Throwable ignored) {}
-
-        XposedBridge.log("[" + TAG + "] 4K 60FPS Video Recording hooked successfully");
-    }
-
-    // ==========================================
     // 2. Cinematic Ultra Bitrate (100 Mbps MTK hardware ceiling)
     // ==========================================
     private void hookCinematicBitrate(final XC_LoadPackage.LoadPackageParam lpparam) {
@@ -779,11 +568,10 @@ public class HookMain implements IXposedHookLoadPackage {
 
             // 1. Hook DataItemFeature (o000Oo0.OooO00o)
             try {
-                Class<?> dataItemFeature = XposedHelpers.findClassIfExists("o000Oo0.OooO00o", lpparam.classLoader);
+                Class<?> dataItemFeature = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
                 if (dataItemFeature != null) {
-                    XposedBridge.hookAllMethods(dataItemFeature, "o0O0OOoo", trueHook); // Custom theme enabled flag
+                    XposedBridge.hookAllMethods(dataItemFeature, mLeicaTheme, trueHook);
                     XposedBridge.hookAllMethods(dataItemFeature, "o000OOoO", cvThemeHook); // Theme name
-                    XposedBridge.hookAllMethods(dataItemFeature, "o00o0Ooo", trueHook); // CV top bar button support
                 }
             } catch (Throwable ignored) {}
 
@@ -795,7 +583,6 @@ public class HookMain implements IXposedHookLoadPackage {
                     XposedBridge.hookAllMethods(commonClass, "o000OOoO", cvThemeHook);
                     XposedBridge.hookAllMethods(commonClass, "o00oo00O", trueHook);
                     XposedBridge.hookAllMethods(commonClass, "o00Oo000", trueHook);
-                    XposedBridge.hookAllMethods(commonClass, "o00o0Ooo", trueHook);
                 }
             } catch (Throwable ignored) {}
 
@@ -806,7 +593,6 @@ public class HookMain implements IXposedHookLoadPackage {
                     XposedBridge.hookAllMethods(rubyClass, "o000OOoO", cvThemeHook);
                     XposedBridge.hookAllMethods(rubyClass, "o00oo00O", trueHook);
                     XposedBridge.hookAllMethods(rubyClass, "o00Oo000", trueHook);
-                    XposedBridge.hookAllMethods(rubyClass, "o00o0Ooo", trueHook);
                 }
             } catch (Throwable ignored) {}
 
@@ -829,79 +615,54 @@ public class HookMain implements IXposedHookLoadPackage {
                 }
             } catch (Throwable ignored) {}
 
-            // 4. Ensure ComponentConfigCvType is populated and never reports empty
+            // Explicitly hide non-functional Leica Authentic/Vibrant top bar switcher (ruby has no Leica 3D LUTs)
+            XC_MethodHook falseHook = new XC_MethodHook() {
+                @Override
+                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
+                    if (!enableLeica) return;
+                    if (param.method instanceof java.lang.reflect.Method) {
+                        java.lang.reflect.Method m = (java.lang.reflect.Method) param.method;
+                        if (m.getReturnType() != boolean.class && m.getReturnType() != Boolean.class) return;
+                    }
+                    param.setResult(false);
+                }
+            };
             try {
+                Class<?> dif2 = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
+                if (dif2 != null) {
+                    XposedBridge.hookAllMethods(dif2, "o00o0Ooo", falseHook); // Hide CV type switcher in top bar
+                }
                 Class<?> cvTypeClass = XposedHelpers.findClassIfExists("com.android.camera.data.data.config.ComponentConfigCvType", lpparam.classLoader);
                 if (cvTypeClass != null) {
-                    XposedBridge.hookAllMethods(cvTypeClass, "isEmpty", new XC_MethodHook() {
+                    XposedBridge.hookAllMethods(cvTypeClass, "isEmpty", trueHook);
+                    XposedBridge.hookAllMethods(cvTypeClass, "getItems", new XC_MethodHook() {
                         @Override
                         protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                             if (!enableLeica) return;
-                            param.setResult(false);
-                        }
-                    });
-                    XposedBridge.hookAllMethods(cvTypeClass, "reInit", new XC_MethodHook() {
-                        @Override
-                        protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableLeica) return;
-                            try {
-                                List items = (List) XposedHelpers.getObjectField(param.thisObject, "mItems");
-                                if (items == null || items.isEmpty()) {
-                                    if (items == null) {
-                                        items = new java.util.ArrayList();
-                                        XposedHelpers.setObjectField(param.thisObject, "mItems", items);
-                                    }
-                                    Class<?> cdiClass = XposedHelpers.findClass("com.android.camera.data.data.ComponentDataItem", lpparam.classLoader);
-                                    java.lang.reflect.Constructor<?> ctor = cdiClass.getConstructor(int.class, int.class, int.class, int.class, String.class);
-                                    items.add(ctor.newInstance(0x7f080414, 0x7f080416, 0x7f080414, 0x7f130379, "0")); // Leica Vibrant
-                                    items.add(ctor.newInstance(0x7f080413, 0x7f080415, 0x7f080413, 0x7f130378, "1")); // Leica Authentic
-                                }
-                            } catch (Throwable ignored) {}
+                            param.setResult(java.util.Collections.emptyList());
                         }
                     });
                 }
+                Class<?> utilC = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
+                if (utilC != null) XposedBridge.hookAllMethods(utilC, "isSupportCvType", falseHook);
+                Class<?> capsC = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
+                if (capsC != null) XposedBridge.hookAllMethods(capsC, "isSupportCvType", falseHook);
             } catch (Throwable ignored) {}
 
-            // 5. Hook CameraCapabilitiesUtil and CameraCapabilities (strictly CvType & Watermark, NO CvLens)
+            // 4. Hook CameraCapabilitiesUtil, CameraCapabilities & CameraSettings strictly for CV Film Watermark (NO fake Authentic/Vibrant top bar button)
             Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
             if (utilClass != null) {
-                XposedBridge.hookAllMethods(utilClass, "isSupportCvType", trueHook);
                 XposedBridge.hookAllMethods(utilClass, "isSupportCvWatermark", trueHook);
             }
 
             Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
             if (capsClass != null) {
-                XposedBridge.hookAllMethods(capsClass, "isSupportCvType", trueHook);
                 XposedBridge.hookAllMethods(capsClass, "isSupportCvWatermark", trueHook);
             }
 
-            // 6. Hook CameraSettings for CV Watermark & true Leica profile resolution (0 = Vibrant, 1 = Authentic)
             Class<?> cameraSettings = XposedHelpers.findClassIfExists("com.android.camera.CameraSettings", lpparam.classLoader);
             if (cameraSettings != null) {
                 XposedBridge.hookAllMethods(cameraSettings, "isSupportCvWatermark", trueHook);
-                try {
-                    XposedHelpers.findAndHookMethod(cameraSettings, "getCvType", new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableLeica) return;
-                            try {
-                                Class<?> dr = XposedHelpers.findClassIfExists("com.android.camera.data.DataRepository", lpparam.classLoader);
-                                if (dr != null) {
-                                    Object config = XposedHelpers.callStaticMethod(dr, "dataItemConfig");
-                                    if (config != null) {
-                                        Object compCv = XposedHelpers.callMethod(config, "getComponentConfigCvType");
-                                        if (compCv != null) {
-                                            String val = (String) XposedHelpers.callMethod(compCv, "getComponentValue", 160);
-                                            if (val != null) {
-                                                param.setResult(Integer.parseInt(val));
-                                            }
-                                        }
-                                    }
-                                }
-                            } catch (Throwable ignored) {}
-                        }
-                    });
-                } catch (Throwable ignored) {}
             }
 
             // 7. Hook CVWatermark / ICvWatermark
@@ -949,7 +710,7 @@ public class HookMain implements IXposedHookLoadPackage {
 
             // 2. DataItemFeature.o00o0ooo() -> The underlying DEX method DualCamModuleEntry calls
             try {
-                Class<?> dataItemFeature = XposedHelpers.findClassIfExists("o000Oo0.OooO00o", lpparam.classLoader);
+                Class<?> dataItemFeature = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
                 if (dataItemFeature != null) {
                     XposedBridge.hookAllMethods(dataItemFeature, "o00o0ooo", trueHook);
                     XposedBridge.log("[" + TAG + "] DataItemFeature.o00o0ooo() hooked -> true");
@@ -984,7 +745,7 @@ public class HookMain implements IXposedHookLoadPackage {
             // 5. MediaTek MTK PIP Tag Enablement: o000Oo0.OooO0O0.OooOOoo()
             // Enables setMtkPipDevices on MediaTek HAL so the hardware pipeline allows concurrent front+back streams
             try {
-                Class<?> dataItemFeature2 = XposedHelpers.findClass("o000Oo0.OooO0O0", lpparam.classLoader);
+                Class<?> dataItemFeature2 = XposedHelpers.findClass(dif2ClassName, lpparam.classLoader);
                 XposedBridge.hookAllMethods(dataItemFeature2, "OooOOoo", trueHook);
                 XposedBridge.log("[" + TAG + "] DataItemFeature2.OooOOoo() hooked -> true (MediaTek PIP feature tag enabled)");
             } catch (Throwable t) {
@@ -1077,6 +838,7 @@ public class HookMain implements IXposedHookLoadPackage {
                             if (currentMode != 204) return; // Strictly isolate to Dual Video mode
                             if (param.args.length >= 3 && param.args[2] instanceof String[]) {
                                 String[] cur = (String[]) param.args[2];
+                                if (cur.length == 0) return;
                                 java.util.HashSet<String> set = new java.util.HashSet<>(java.util.Arrays.asList(cur));
                                 set.add("0");
                                 set.add("1");
@@ -1120,133 +882,9 @@ public class HookMain implements IXposedHookLoadPackage {
             } catch (Throwable t) {
                 XposedBridge.log("[" + TAG + "] Hook DataItemGlobal.getSortModes failed: " + t.getMessage());
             }
-
-
-            // Hook concurrent stream support methods
-            try {
-                Class<?> utilClass = XposedHelpers.findClass("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
-                try { XposedBridge.hookAllMethods(utilClass, "isConcurrentStreamSupported", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(utilClass, "isConcurrentModeSupported", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportDualVideo", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportPIP", trueHook); } catch (Throwable ignored) {}
-                XposedBridge.log("[" + TAG + "] CameraCapabilitiesUtil concurrent/dualvideo/PIP hooks installed");
-            } catch (Throwable ignored) {}
-
-            try {
-                Class<?> capsClass = XposedHelpers.findClass("com.android.camera2.CameraCapabilities", lpparam.classLoader);
-                try { XposedBridge.hookAllMethods(capsClass, "isConcurrentStreamSupported", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(capsClass, "isConcurrentModeSupported", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportDualVideo", trueHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportPIP", trueHook); } catch (Throwable ignored) {}
-                XposedBridge.log("[" + TAG + "] CameraCapabilities concurrent/dualvideo/PIP hooks installed");
-            } catch (Throwable ignored) {}
-
-            // 11. Hook DualVideoModuleUtil for camera selection and layout support
-            try {
-                Class<?> dualVideoUtil = XposedHelpers.findClass("com.android.camera.dualvideo.DualVideoModuleUtil", lpparam.classLoader);
-                // Enable all dual video camera combinations
-                try { XposedBridge.hookAllMethods(dualVideoUtil, "isSupportDualVideoCameraChoose", trueHook); } catch (Throwable ignored) {}
-                XposedBridge.log("[" + TAG + "] DualVideoModuleUtil camera choose support hooked");
-            } catch (Throwable t) {
-                XposedBridge.log("[" + TAG + "] Hook DualVideoModuleUtil failed: " + t.getMessage());
-            }
-
-            // 12. Hook ComponentRunningDualVideo to ensure dual video data component is available
-            try {
-                Class<?> componentDualVideo = XposedHelpers.findClass("com.android.camera.data.data.runing.ComponentRunningDualVideo", lpparam.classLoader);
-                // Hook to ensure the component reports dual video is supported
-                XposedBridge.hookAllMethods(componentDualVideo, "isClosed", new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enableDualVideo) return;
-                        param.setResult(false);
-                    }
-                });
-                XposedBridge.log("[" + TAG + "] ComponentRunningDualVideo hooked");
-            } catch (Throwable t) {
-                XposedBridge.log("[" + TAG + "] Hook ComponentRunningDualVideo failed: " + t.getMessage());
-            }
-
-            // 13. Hook Checker class to bypass hardware capability checks for dual video
-            try {
-                Class<?> checkerClass = XposedHelpers.findClass("com.android.camera.dualvideo.Checker", lpparam.classLoader);
-                XC_MethodHook checkTrueHook = new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enableDualVideo) return;
-                        param.setResult(true);
-                    }
-                };
-                // Only hook specific support/capability check methods, NOT error/state check methods
-                String[] dualVideoChecks = {"isDualVideoSupported", "isDualCameraAllowed", "isConcurrentSupported", "isSupported", "canOpenDualCamera", "isSupportPIP"};
-                for (String methodName : dualVideoChecks) {
-                    try { XposedBridge.hookAllMethods(checkerClass, methodName, checkTrueHook); } catch (Throwable ignored) {}
-                }
-                // Also hook any method that has "support" or "allow" or "enable" in its name
-                for (java.lang.reflect.Method m : checkerClass.getDeclaredMethods()) {
-                    if (m.getReturnType() == boolean.class || m.getReturnType() == Boolean.class) {
-                        String mn = m.getName().toLowerCase();
-                        if (mn.contains("support") || mn.contains("allow") || mn.contains("enable") || mn.contains("capable")) {
-                            try { XposedBridge.hookAllMethods(checkerClass, m.getName(), checkTrueHook); } catch (Throwable ignored) {}
-                        }
-                    }
-                }
-                XposedBridge.log("[" + TAG + "] DualVideo Checker all boolean checks bypassed");
-            } catch (Throwable t) {
-                XposedBridge.log("[" + TAG + "] Hook Checker failed: " + t.getMessage());
-            }
-
-            // 14. Hook PIPInfo to enable PIP capability for MediaTek (legacy support)
-            try {
-                Class<?> pipInfoClass = XposedHelpers.findClassIfExists("com.android.camera.PIPInfo", lpparam.classLoader);
-                if (pipInfoClass != null) {
-                    try { XposedBridge.hookAllMethods(pipInfoClass, "checkOpenAbility", new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableDualVideo) return;
-                            param.setResult(0); // 0 = OK, can open
-                        }
-                    }); } catch (Throwable ignored) {}
-                    try { XposedBridge.hookAllMethods(pipInfoClass, "isSupportPIP", trueHook); } catch (Throwable ignored) {}
-                    XposedBridge.log("[" + TAG + "] PIPInfo hooks installed");
-                }
-            } catch (Throwable t) {
-                XposedBridge.log("[" + TAG + "] Hook PIPInfo failed: " + t.getMessage());
-            }
-
             XposedBridge.log("[" + TAG + "] Dual-Camera Concurrent Stream (Mode 204) hooked successfully");
         } catch (Throwable t) {
             XposedBridge.log("[" + TAG + "] Hook Dual Video failed: " + t.getMessage());
-        }
-    }
-
-    // ==========================================
-    // 6. Extended Pro Exposure Range (60s – 1/16000s)
-    // ==========================================
-    private void hookShutterSpeed(final XC_LoadPackage.LoadPackageParam lpparam) {
-        try {
-            XC_MethodHook rangeHook = new XC_MethodHook() {
-                @Override
-                protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                    if (!enableShutter) return;
-                    int mode = getCurrentCameraMode(lpparam.classLoader);
-                    // Shutter speed manual slider is strictly for Pro Photo (167) and Pro Video (180)
-                    if (mode == 167 || mode == 180) {
-                        // 62.5 microseconds (1/16000s) to 60,000,000,000 nanoseconds (60s)
-                        param.setResult(new Range<Long>(62500L, 60000000000L));
-                    }
-                }
-            };
-
-            Class<?> utilClass = XposedHelpers.findClass("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
-            XposedBridge.hookAllMethods(utilClass, "getExposureTimeRange", rangeHook);
-
-            Class<?> capsClass = XposedHelpers.findClass("com.android.camera2.CameraCapabilities", lpparam.classLoader);
-            XposedBridge.hookAllMethods(capsClass, "getExposureTimeRange", rangeHook);
-
-            XposedBridge.log("[" + TAG + "] Extended Pro Exposure Range hooked (60s to 1/16000s)");
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook Shutter failed: " + t.getMessage());
         }
     }
 
@@ -1636,44 +1274,10 @@ public class HookMain implements IXposedHookLoadPackage {
             
             Class<?> capsClass = XposedHelpers.findClass("com.android.camera2.CameraCapabilities", lpparam.classLoader);
             XposedBridge.hookAllMethods(capsClass, "getSupportedOutputSizeWithAssignedMode", sizeListHook);
-            XposedBridge.hookAllMethods(capsClass, "getSupportedOutputSize", sizeListHook);
 
             XposedBridge.log("[" + TAG + "] 50MP Normal Photo successfully hooked");
         } catch (Throwable t) {
             XposedBridge.log("[" + TAG + "] Hook 50MP Normal Photo failed: " + t.getMessage());
-        }
-    }
-
-    // ==========================================
-    // 9. Pro Video LOG Profile Hook
-    // ==========================================
-    private void hookVideoLog(final XC_LoadPackage.LoadPackageParam lpparam) {
-        XC_MethodHook logHook = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                if (!enableLogFormat) return;
-                int mode = getCurrentCameraMode(lpparam.classLoader);
-                // Video LOG is strictly for Pro Video (180) and Normal Video (162)
-                if (mode != 180 && mode != 162) {
-                    param.setResult(false);
-                    return;
-                }
-                param.setResult(true);
-            }
-        };
-
-        try {
-            Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
-            if (utilClass != null) {
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportedVideoLogFormat", logHook); } catch (Throwable ignored) {}
-            }
-            Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
-            if (capsClass != null) {
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportedVideoLogFormat", logHook); } catch (Throwable ignored) {}
-            }
-            XposedBridge.log("[" + TAG + "] Pro Video LOG profile hooks installed with mode guards");
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook VideoLog failed: " + t.getMessage());
         }
     }
 
@@ -1750,17 +1354,13 @@ public class HookMain implements IXposedHookLoadPackage {
         };
 
         try {
-            Class<?> dataItemFeature = XposedHelpers.findClassIfExists("o000Oo0.OooO00o", lpparam.classLoader);
+            Class<?> dataItemFeature = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
             if (dataItemFeature != null) {
-                try { XposedBridge.hookAllMethods(dataItemFeature, "o0O0o0o", prompterHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(dataItemFeature, mPrompter, prompterHook); } catch (Throwable ignored) {}
             }
             Class<?> commonClass = XposedHelpers.findClassIfExists("com.mi.device.Common", lpparam.classLoader);
             if (commonClass != null) {
-                try { XposedBridge.hookAllMethods(commonClass, "o0O0o0o", prompterHook); } catch (Throwable ignored) {}
-            }
-            Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
-            if (rubyClass != null) {
-                try { XposedBridge.hookAllMethods(rubyClass, "o0O0o0o", prompterHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(commonClass, mPrompter, prompterHook); } catch (Throwable ignored) {}
             }
             Class<?> videoTrackInfo = XposedHelpers.findClassIfExists("com.android.camera.module.video.VideoTrackInfo", lpparam.classLoader);
             if (videoTrackInfo != null) {
@@ -1791,29 +1391,21 @@ public class HookMain implements IXposedHookLoadPackage {
         };
 
         try {
-            Class<?> dataItemFeature = XposedHelpers.findClassIfExists("o000Oo0.OooO00o", lpparam.classLoader);
+            Class<?> dataItemFeature = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
             if (dataItemFeature != null) {
-                try { XposedBridge.hookAllMethods(dataItemFeature, "o0O0ooOO", peakHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(dataItemFeature, mFocusPeak, peakHook); } catch (Throwable ignored) {}
             }
             Class<?> commonClass = XposedHelpers.findClassIfExists("com.mi.device.Common", lpparam.classLoader);
             if (commonClass != null) {
-                try { XposedBridge.hookAllMethods(commonClass, "o0O0ooOO", peakHook); } catch (Throwable ignored) {}
-            }
-            Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
-            if (rubyClass != null) {
-                try { XposedBridge.hookAllMethods(rubyClass, "o0O0ooOO", peakHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(commonClass, mFocusPeak, peakHook); } catch (Throwable ignored) {}
             }
             Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
             if (utilClass != null) {
                 if (RomDetector.isMiuiOrHyperOs()) { try { XposedBridge.hookAllMethods(utilClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {} }
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportFocusPeak", peakHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportExposureFeedback", peakHook); } catch (Throwable ignored) {}
             }
             Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
             if (capsClass != null) {
                 if (RomDetector.isMiuiOrHyperOs()) { try { XposedBridge.hookAllMethods(capsClass, "isSupportDepthFocusForMTK", peakHook); } catch (Throwable ignored) {} }
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportFocusPeak", peakHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportExposureFeedback", peakHook); } catch (Throwable ignored) {}
             }
             // CRITICAL: DO NOT hook CameraSettings.isTeleX! 
             // isTeleX disables AI Audio Zoom and was conflicting with audio features.
@@ -1846,11 +1438,11 @@ public class HookMain implements IXposedHookLoadPackage {
             if (utilClass != null) {
                 try { XposedBridge.hookAllMethods(utilClass, "isSupportTrackEye", focusHook); } catch (Throwable ignored) {}
                 try { XposedBridge.hookAllMethods(utilClass, "isSupportTrackFocus", focusHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(utilClass, "isCyberFocusVersion2", focusHook); } catch (Throwable ignored) {}
+                try { XposedBridge.hookAllMethods(utilClass, "isTrackAFQualityDefined", focusHook); } catch (Throwable ignored) {}
             }
             Class<?> csClass = XposedHelpers.findClassIfExists("com.android.camera.CameraSettings", lpparam.classLoader);
             if (csClass != null) {
-                try { XposedBridge.hookAllMethods(csClass, "isSupportTrackEye", focusHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(csClass, "isSupportTrackFocus", focusHook); } catch (Throwable ignored) {}
                 try { XposedBridge.hookAllMethods(csClass, "isTrackFocusOn", focusHook); } catch (Throwable ignored) {}
             }
             XposedBridge.log("[" + TAG + "] Motion Tracking Focus hooks installed");
@@ -1858,218 +1450,10 @@ public class HookMain implements IXposedHookLoadPackage {
             XposedBridge.log("[" + TAG + "] Hook TrackFocus failed: " + t.getMessage());
         }
     }
-
-
-    // ==========================================
-    // 15. Directional Audio Zoom & Bluetooth Headset Mic Hook
-    // ==========================================
-    private void hookAudioMic(final XC_LoadPackage.LoadPackageParam lpparam) {
-        XC_MethodHook audioHook = new XC_MethodHook() {
-            @Override
-            protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                if (!enableAudioMic) return;
-                param.setResult(true);
-            }
-        };
-
-        try {
-            // 1. Hook AiAudioParameterManager (the foundational capability provider for Audio Zoom on MIUI)
-            Class<?> audioManagerClass = XposedHelpers.findClassIfExists("com.android.camera.aiaudio.AiAudioParameterManager", lpparam.classLoader);
-            if (audioManagerClass != null) {
-                try {
-                    java.lang.reflect.Field f = audioManagerClass.getDeclaredField("sSupported");
-                    f.setAccessible(true);
-                    f.set(null, Boolean.TRUE);
-                } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(audioManagerClass, "isSupportAiAudioNew", audioHook); } catch (Throwable ignored) {}
-            }
-
-            // 2. Hook ComponentRunningAiAudioNew (Top menu toggle & state evaluator)
-            Class<?> runningNewClass = XposedHelpers.findClassIfExists("com.android.camera.data.data.runing.ComponentRunningAiAudioNew", lpparam.classLoader);
-            if (runningNewClass != null) {
-                try {
-                    XposedHelpers.findAndHookMethod(runningNewClass, "isSwitchOn", int.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            int mode = (Integer) param.args[0];
-                            if (mode == 162 || mode == 180) { // Video or Pro Video
-                                String val = (String) XposedHelpers.callMethod(param.thisObject, "getComponentValue", mode);
-                                param.setResult("ON".equals(val));
-                            } else {
-                                param.setResult(false);
-                            }
-                        }
-                    });
-                } catch (Throwable ignored) {}
-
-                try {
-                    XposedHelpers.findAndHookMethod(runningNewClass, "setEnabled", int.class, boolean.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            int mode = (Integer) param.args[0];
-                            boolean enabled = (Boolean) param.args[1];
-                            if (mode == 162 || mode == 180) {
-                                XposedHelpers.callMethod(param.thisObject, "setComponentValue", mode, enabled ? "ON" : "OFF");
-                                param.setResult(null);
-                            }
-                        }
-                    });
-                } catch (Throwable ignored) {}
-            }
-
-            // 3. Hook ComponentRunningAiAudioSingle
-            Class<?> runningSingleClass = XposedHelpers.findClassIfExists("com.android.camera.data.data.runing.ComponentRunningAiAudioSingle", lpparam.classLoader);
-            if (runningSingleClass != null) {
-                try {
-                    XposedHelpers.findAndHookMethod(runningSingleClass, "isSwitchOn", int.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            int mode = (Integer) param.args[0];
-                            if (mode == 162 || mode == 180) {
-                                String val = (String) XposedHelpers.callMethod(param.thisObject, "getComponentValue", mode);
-                                param.setResult("ON".equals(val));
-                            } else {
-                                param.setResult(false);
-                            }
-                        }
-                    });
-                } catch (Throwable ignored) {}
-
-                try {
-                    XposedHelpers.findAndHookMethod(runningSingleClass, "setEnabled", int.class, boolean.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            int mode = (Integer) param.args[0];
-                            boolean enabled = (Boolean) param.args[1];
-                            if (mode == 162 || mode == 180) {
-                                XposedHelpers.callMethod(param.thisObject, "setComponentValue", mode, enabled ? "ON" : "OFF");
-                                param.setResult(null);
-                            }
-                        }
-                    });
-                } catch (Throwable ignored) {}
-            }
-
-            // 4. Hook ComponentRunningAiAudio (Extra popup options: normal, audio zoom, 3d record)
-            Class<?> runningAudioClass = XposedHelpers.findClassIfExists("com.android.camera.data.data.runing.ComponentRunningAiAudio", lpparam.classLoader);
-            if (runningAudioClass != null) {
-                try {
-                    XposedHelpers.findAndHookMethod(runningAudioClass, "isEmpty", new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            param.setResult(false);
-                        }
-                    });
-                } catch (Throwable ignored) {}
-            }
-
-            // 5. Hook CameraSettings
-            Class<?> csClass = XposedHelpers.findClassIfExists("com.android.camera.CameraSettings", lpparam.classLoader);
-            if (csClass != null) {
-                try {
-                    XposedHelpers.findAndHookMethod(csClass, "isAiAudioOn", int.class, new XC_MethodHook() {
-                        @Override
-                        protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                            if (!enableAudioMic) return;
-                            int mode = (Integer) param.args[0];
-                            if (mode == 162 || mode == 180) {
-                                try {
-                                    Class<?> dr = XposedHelpers.findClassIfExists("com.android.camera.data.DataRepository", lpparam.classLoader);
-                                    if (dr != null) {
-                                        Object running = XposedHelpers.callStaticMethod(dr, "dataItemRunning");
-                                        if (running != null) {
-                                            Object compNew = XposedHelpers.callMethod(running, "getComponentRunningAiAudioNew");
-                                            if (compNew != null) {
-                                                boolean on = (Boolean) XposedHelpers.callMethod(compNew, "isSwitchOn", mode);
-                                                if (on) {
-                                                    param.setResult(true);
-                                                }
-                                            }
-                                        }
-                                    }
-                                } catch (Throwable ignored) {}
-                            }
-                        }
-                    });
-                } catch (Throwable ignored) {}
-            }
-
-            // 6. Hook Common & Ruby device classes
-            Class<?> commonClass = XposedHelpers.findClassIfExists("com.mi.device.Common", lpparam.classLoader);
-            if (commonClass != null) {
-                try { XposedBridge.hookAllMethods(commonClass, "o00o0000", audioHook); } catch (Throwable ignored) {}
-            }
-            Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
-            if (rubyClass != null) {
-                try { XposedBridge.hookAllMethods(rubyClass, "o00o0000", audioHook); } catch (Throwable ignored) {}
-            }
-
-            // 7. Hook CameraCapabilitiesUtil & CameraCapabilities
-            Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
-            if (utilClass != null) {
-                try { XposedBridge.hookAllMethods(utilClass, "isSupport3MicEnable", audioHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(utilClass, "isSupportBluetoothHeadsetMic", audioHook); } catch (Throwable ignored) {}
-            }
-            Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
-            if (capsClass != null) {
-                try { XposedBridge.hookAllMethods(capsClass, "isSupport3MicEnable", audioHook); } catch (Throwable ignored) {}
-                try { XposedBridge.hookAllMethods(capsClass, "isSupportBluetoothHeadsetMic", audioHook); } catch (Throwable ignored) {}
-            }
-            XposedBridge.log("[" + TAG + "] Directional Audio Zoom & Bluetooth Headset Mic hooks installed");
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook AudioMic failed: " + t.getMessage());
-        }
-    }
     // ==========================================
     // 9. Framework-Level Hooks (AOSP / GCam / Open Camera compatible)
     // ==========================================
     private void hookFrameworkLevel(final XC_LoadPackage.LoadPackageParam lpparam) {
-        // A. CameraCharacteristics universal hooks
-        if (enableShutter || enable4k60) try {
-            Class<?> charClass = XposedHelpers.findClassIfExists("android.hardware.camera2.CameraCharacteristics", lpparam.classLoader);
-            if (charClass != null) {
-                XposedBridge.hookAllMethods(charClass, "get", new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        if (param.args.length == 0 || param.args[0] == null) return;
-                        Object key = param.args[0];
-                        String keyName = key.toString();
-
-                        // 60s Shutter Speed Range
-                        if (enableShutter && keyName.contains("SENSOR_INFO_EXPOSURE_TIME_RANGE")) {
-                            param.setResult(new Range<Long>(62500L, 60000000000L));
-                        }
-                        // 4K 60FPS AE Target FPS Ranges
-                        else if (enable4k60 && keyName.contains("CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES")) {
-                            Object result = param.getResult();
-                            if (result instanceof Range[]) {
-                                Range<Integer>[] ranges = (Range<Integer>[]) result;
-                                boolean has60 = false;
-                                for (Range<Integer> r : ranges) {
-                                    if (r.getUpper() >= 60) { has60 = true; break; }
-                                }
-                                if (!has60) {
-                                    Range<Integer>[] newRanges = new Range[ranges.length + 2];
-                                    System.arraycopy(ranges, 0, newRanges, 0, ranges.length);
-                                    newRanges[ranges.length] = new Range<>(60, 60);
-                                    newRanges[ranges.length + 1] = new Range<>(30, 60);
-                                    param.setResult(newRanges);
-                                }
-                            }
-                        }
-                    }
-                });
-                XposedBridge.log("[" + TAG + "] CameraCharacteristics framework hooks installed");
-            }
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Framework CameraCharacteristics hook failed: " + t.getMessage());
-        }
-
         // B. PowerManager thermal status bypass (AOSP / GCam)
         if (enableDisableThermal) try {
             Class<?> powerClass = XposedHelpers.findClassIfExists("android.os.PowerManager", lpparam.classLoader);
@@ -2106,87 +1490,6 @@ public class HookMain implements IXposedHookLoadPackage {
             }
         } catch (Throwable t) {
             XposedBridge.log("[" + TAG + "] Framework MediaRecorder hook failed: " + t.getMessage());
-        }
-
-        // D. CamcorderProfile 4K 60FPS
-        if (enable4k60) try {
-            final Class<?> profileClass = XposedHelpers.findClassIfExists("android.media.CamcorderProfile", lpparam.classLoader);
-            if (profileClass != null) {
-                XposedBridge.hookAllMethods(profileClass, "hasProfile", new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enable4k60) return;
-                        if (param.args.length >= 2 && (Integer) param.args[1] == 8 /* QUALITY_2160P */) {
-                            param.setResult(true);
-                        }
-                    }
-                });
-                XposedBridge.hookAllMethods(profileClass, "get", new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        if (param.getThrowable() != null && enable4k60) {
-                            try {
-                                Method mGet = profileClass.getMethod("get", int.class, int.class);
-                                Object fallback = mGet.invoke(null, param.args[0], 1 /* QUALITY_HIGH */);
-                                param.setResult(fallback);
-                            } catch (Throwable ignored) {}
-                        }
-                    }
-                });
-                XposedBridge.log("[" + TAG + "] CamcorderProfile 4K60 hook installed");
-            }
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Framework CamcorderProfile hook failed: " + t.getMessage());
-        }
-
-        // E. StreamConfigurationMap 4K output size injection (strictly isolated to video recording targets)
-        if (enable4k60) try {
-            Class<?> mapClass = XposedHelpers.findClassIfExists("android.hardware.camera2.params.StreamConfigurationMap", lpparam.classLoader);
-            if (mapClass != null) {
-                XposedBridge.hookAllMethods(mapClass, "getOutputSizes", new XC_MethodHook() {
-                    @Override
-                    protected void afterHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enable4k60) return;
-                        Object res = param.getResult();
-                        if (res instanceof android.util.Size[]) {
-                            android.util.Size[] sizes = (android.util.Size[]) res;
-                            boolean has4k = false;
-                            for (android.util.Size s : sizes) {
-                                if (s.getWidth() == 3840 && s.getHeight() == 2160) {
-                                    has4k = true;
-                                    break;
-                                }
-                            }
-                            if (!has4k && param.args.length > 0) {
-                                Object arg = param.args[0];
-                                boolean shouldInject = false;
-                                if (arg instanceof Class) {
-                                    Class<?> c = (Class<?>) arg;
-                                    String cName = c.getName();
-                                    // STRICT ISOLATION:
-                                    // ONLY inject 4K into video recording targets: MediaRecorder or MediaCodec!
-                                    // NEVER inject into SurfaceTexture, SurfaceHolder, or ImageReader!
-                                    // Viewfinder preview stream uses SurfaceTexture and format 34 (PRIVATE).
-                                    // Injecting 4K into preview causes MediaTek MT6877 ISP to stall/freeze viewfinder!
-                                    if (cName.contains("MediaRecorder") || cName.contains("MediaCodec")) {
-                                        shouldInject = true;
-                                    }
-                                }
-                                // Note: Do NOT inject for integer formats (34 PRIVATE, 35 YUV, etc.) to protect preview surfaces
-                                if (shouldInject) {
-                                    android.util.Size[] newSizes = new android.util.Size[sizes.length + 1];
-                                    System.arraycopy(sizes, 0, newSizes, 0, sizes.length);
-                                    newSizes[sizes.length] = new android.util.Size(3840, 2160); // Append at end, NEVER prepend at index 0
-                                    param.setResult(newSizes);
-                                }
-                            }
-                        }
-                    }
-                });
-                XposedBridge.log("[" + TAG + "] StreamConfigurationMap 4K injection hooked (strictly isolated to recording surfaces)");
-            }
-        } catch (Throwable t) {
-            XposedBridge.log("[" + TAG + "] Hook StreamConfigurationMap failed: " + t.getMessage());
         }
 
         XposedBridge.log("[" + TAG + "] Framework-level universal hooks done");

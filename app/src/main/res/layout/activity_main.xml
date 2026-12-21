@@ -120,69 +120,6 @@
                     android:lineSpacingMultiplier="1.25"
                     android:layout_marginTop="10dp" />
             </LinearLayout>
-            <!-- Card 1: 4K 60FPS -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_4k60"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/title_4k60"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="3840x2160 - 60 FPS"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/accent_blue"
-                            android:background="@drawable/pill_cyan"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:layout_marginTop="4dp" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/switch_4k60"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true" />
-                </RelativeLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/desc_4k60"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_secondary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:layout_marginTop="10dp" />
-            </LinearLayout>
-
             <!-- Card 2: Cinematic Ultra Bitrate -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -435,69 +372,6 @@
                     android:layout_marginTop="10dp" />
             </LinearLayout>
 
-            <!-- Card 6: Extended Pro Exposure -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_shutter"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/title_shutter"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="60s - 1/16000s"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/accent_amber"
-                            android:background="@drawable/pill_amber"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:layout_marginTop="4dp" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/switch_shutter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true" />
-                </RelativeLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/desc_shutter"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_secondary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:layout_marginTop="10dp" />
-            </LinearLayout>
-
             <!-- Card 7: Bypass Thermal Warning & Shutdown -->
             <LinearLayout
                 android:layout_width="match_parent"
@@ -618,69 +492,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/desc_highres_photo"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_secondary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:layout_marginTop="10dp" />
-            </LinearLayout>
-
-            <!-- Card 9: Pro Video LOG Profile -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="16dp"
-                android:layout_marginBottom="12dp">
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_log_format"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/title_log_format"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="CINEMATIC FLAT LOG"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/accent_blue"
-                            android:background="@drawable/pill_cyan"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:layout_marginTop="4dp" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/switch_log_format"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true" />
-                </RelativeLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/desc_log_format"
                     android:textSize="13sp"
                     android:textColor="@color/text_secondary"
                     android:lineSpacingMultiplier="1.25"
@@ -894,7 +705,7 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_leica_lenses"
+                        android:layout_toStartOf="@+id/switch_track_focus"
                         android:layout_centerVertical="true"
                         android:layout_marginEnd="12dp">
 
@@ -922,7 +733,7 @@
                     </LinearLayout>
 
                     <Switch
-                        android:id="@+id/switch_leica_lenses"
+                        android:id="@+id/switch_track_focus"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_alignParentEnd="true"
@@ -940,68 +751,7 @@
             </LinearLayout>
 
 
-            <!-- Card 15: Directional Audio & Bluetooth Mic -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:background="@drawable/bg_card"
-                android:padding="16dp"
-                android:layout_marginBottom="16dp">
-
-                <RelativeLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_alignParentStart="true"
-                        android:layout_toStartOf="@+id/switch_audio_mic"
-                        android:layout_centerVertical="true"
-                        android:layout_marginEnd="12dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/title_audio_mic"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/text_primary" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="EARBUD MIC &amp; AUDIO ZOOM"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="@color/accent_green"
-                            android:background="@drawable/pill_green"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:layout_marginTop="4dp" />
-                    </LinearLayout>
-
-                    <Switch
-                        android:id="@+id/switch_audio_mic"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_alignParentEnd="true"
-                        android:layout_centerVertical="true" />
-                </RelativeLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/desc_audio_mic"
-                    android:textSize="13sp"
-                    android:textColor="@color/text_secondary"
-                    android:lineSpacingMultiplier="1.25"
-                    android:layout_marginTop="10dp" />
-            </LinearLayout>
+            
 
         </LinearLayout>
     </ScrollView>
