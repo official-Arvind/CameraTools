@@ -1,6 +1,6 @@
 buildscript {
     configurations.classpath {
-        resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
+        resolutionStrategy.force("com.google.guava:guava:33.8.0-jre")
     }
 }
 
