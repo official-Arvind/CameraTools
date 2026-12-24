@@ -4,6 +4,16 @@ All notable changes to the **CameraTools** project are documented in this file.
 
 ---
 
+## [1.3.4-beta2] - 2026-12-24
+
+### Fixed
+- **Pro Mode RAW (DNG) capture on Evolution X & Stock:** Fixed an issue where the RAW toggle wouldn't show up in Pro mode (especially after switching from Video) or shots only saved as JPEG without a `.dng` file.
+  - Added the missing `DataItemFeature` RAW support hook for both Evolution X (`5.1.001110.x`) and Stock HyperOS (`5.1.001370.x`).
+  - Removed leftover 50MP UltraPixel RAW spoofs that conflicted with the native 12.5MP Bayer RAW pipeline on `ruby`.
+  - Scoped **50MP Normal Photo** strictly to Normal Photo mode so having both **50MP** and **RAW** enabled no longer conflicts in Pro mode.
+
+---
+
 ## [1.3.4-beta] - 2026-12-21
 
 ### Fixed & Improved

@@ -477,61 +477,62 @@ public class HookMain implements IXposedHookLoadPackage {
     // ==========================================
     private void hookRaw50MP(final XC_LoadPackage.LoadPackageParam lpparam) {
         try {
-            XC_MethodHook trueHook = new XC_MethodHook() {
+            // ComponentConfigRaw.reInit() already gates on (currentMode == 167).
+            // Do NOT gate isSupportRaw on getCurrentCameraMode(), because switching from
+            // Video (162) -> Pro (167) calls reInit(167, ...) before dataItemGlobal updates.
+            // Also do NOT spoof 50MP UltraPixel RAW (isSupportUltraPixelRaw / isUltraPixelRawOn),
+            // because MT6877 HAL only supports 12.5MP Bayer RAW and spoofing UltraPixel RAW
+            // breaks isRawMutexWithUltraPixel() and ProModule.isParallelSessionEnable().
+            XC_MethodHook rawSupportHook = new XC_MethodHook() {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
                     if (!enableRaw) return;
-                    int mode = getCurrentCameraMode(lpparam.classLoader);
-                    // Never spoof RAW support in Video (162), Pro Video (180), or Dual Video (204)
-                    if (mode == 162 || mode == 180 || mode == 204) return;
+                    if (param.method instanceof Method) {
+                        Method m = (Method) param.method;
+                        if (m.getReturnType() != boolean.class && m.getReturnType() != Boolean.class) return;
+                    }
+                    // For static CameraCapabilitiesUtil.isSupportRaw(CameraCapabilities), require non-null cc
+                    if (param.args != null && param.args.length == 1 && param.args[0] == null) {
+                        return;
+                    }
                     param.setResult(true);
                 }
             };
 
+            // 1. DataItemFeature.OooOOoo() -> isSupportRaw (same method name on Stock 5.1.001370.1 & EvoX 5.1.001110.5)
+            try {
+                Class<?> difClass = XposedHelpers.findClassIfExists(difClassName, lpparam.classLoader);
+                if (difClass != null) {
+                    XposedBridge.hookAllMethods(difClass, "OooOOoo", rawSupportHook);
+                }
+            } catch (Throwable ignored) {}
+
+            // 2. Device feature providers (Common & Ruby) -> OooOo00()
+            try {
+                Class<?> commonClass = XposedHelpers.findClassIfExists("com.mi.device.Common", lpparam.classLoader);
+                if (commonClass != null) {
+                    XposedBridge.hookAllMethods(commonClass, "OooOo00", rawSupportHook);
+                }
+            } catch (Throwable ignored) {}
+            try {
+                Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
+                if (rubyClass != null) {
+                    XposedBridge.hookAllMethods(rubyClass, "OooOo00", rawSupportHook);
+                }
+            } catch (Throwable ignored) {}
+
+            // 3. CameraCapabilitiesUtil & CameraCapabilities -> isSupportRaw ONLY (no UltraPixel RAW spoof)
             Class<?> utilClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilitiesUtil", lpparam.classLoader);
             if (utilClass != null) {
-                XposedBridge.hookAllMethods(utilClass, "isSupportRaw", trueHook);
-                XposedBridge.hookAllMethods(utilClass, "isSupportUltraPixelRaw", trueHook);
-                XposedBridge.hookAllMethods(utilClass, "isUltraPixelRawPhotographySupported", trueHook);
+                XposedBridge.hookAllMethods(utilClass, "isSupportRaw", rawSupportHook);
             }
 
             Class<?> capsClass = XposedHelpers.findClassIfExists("com.android.camera2.CameraCapabilities", lpparam.classLoader);
             if (capsClass != null) {
-                XposedBridge.hookAllMethods(capsClass, "isSupportRaw", trueHook);
-                XposedBridge.hookAllMethods(capsClass, "isSupportUltraPixelRaw", trueHook);
-                XposedBridge.hookAllMethods(capsClass, "isUltraPixelRawPhotographySupported", trueHook);
+                XposedBridge.hookAllMethods(capsClass, "isSupportRaw", rawSupportHook);
             }
 
-            // HardwareCapabilities wide ultra pixel raw support
-            Class<?> hwCaps = XposedHelpers.findClassIfExists("com.android.camera2.HardwareCapabilities", lpparam.classLoader);
-            if (hwCaps != null) {
-                XposedBridge.hookAllMethods(hwCaps, "isUltraPixelRawSupportedByWide", trueHook);
-            }
-
-            // CameraSettings.isUltraPixelRawOn() -> MUST ONLY return true in Pro mode (167)
-            // Strictly exclude Photo mode (163) to prevent HAL stream configuration failure on startup
-            Class<?> cameraSettings = XposedHelpers.findClassIfExists("com.android.camera.CameraSettings", lpparam.classLoader);
-            if (cameraSettings != null) {
-                XposedBridge.hookAllMethods(cameraSettings, "isUltraPixelRawOn", new XC_MethodHook() {
-                    @Override
-                    protected void beforeHookedMethod(MethodHookParam param) throws Throwable {
-                        if (!enableRaw) return;
-                        int mode = getCurrentCameraMode(lpparam.classLoader);
-                        if (mode == 167) { // Strictly Pro mode ONLY
-                            param.setResult(true);
-                        }
-                    }
-                });
-            }
-
-            try {
-                Class<?> rubyClass = XposedHelpers.findClassIfExists("com.mi.device.Ruby", lpparam.classLoader);
-                if (rubyClass != null) {
-                    XposedBridge.hookAllMethods(rubyClass, "OooOo00", trueHook);
-                }
-            } catch (Throwable ignored) {}
-
-            XposedBridge.log("[" + TAG + "] RAW capture hooked safely (native 12.5MP Bayer stream)");
+            XposedBridge.log("[" + TAG + "] Pro RAW (12.5MP Bayer DNG) hooked cleanly (DataItemFeature + Capabilities, no UltraPixel RAW conflict)");
         } catch (Throwable t) {
             XposedBridge.log("[" + TAG + "] Hook RAW failed: " + t.getMessage());
         }
@@ -1101,7 +1102,7 @@ public class HookMain implements IXposedHookLoadPackage {
 
                     // Strictly exclude Portrait mode (171) or non-capture modes!
                     int currentMode = getCurrentCameraMode(lpparam.classLoader);
-                    if (currentMode == 171 || (currentMode != 163 && currentMode != 167 && currentMode != 175)) {
+                    if (currentMode == 171 || (currentMode != 163 && currentMode != 175)) {
                         return;
                     }
 
@@ -1131,7 +1132,7 @@ public class HookMain implements IXposedHookLoadPackage {
                     if (!enableHighResPhoto) return;
 
                     int currentMode = getCurrentCameraMode(lpparam.classLoader);
-                    if (currentMode == 171 || (currentMode != 163 && currentMode != 167 && currentMode != 175)) {
+                    if (currentMode == 171 || (currentMode != 163 && currentMode != 175)) {
                         return;
                     }
 
@@ -1212,7 +1213,7 @@ public class HookMain implements IXposedHookLoadPackage {
                                 : getCurrentCameraMode(lpparam.classLoader);
 
                         // Strictly exclude Portrait mode (171) and any video/unsupported modes
-                        if (assignedMode == 171 || (assignedMode != 163 && assignedMode != 167 && assignedMode != 175)) {
+                        if (assignedMode == 171 || (assignedMode != 163 && assignedMode != 175)) {
                             return;
                         }
 
