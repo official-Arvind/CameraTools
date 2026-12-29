@@ -11,32 +11,12 @@ updates:
       agp:
         patterns:
           - "com.android.*"
-          - "com.android.application"
-      kotlin:
+      guava:
         patterns:
-          - "org.jetbrains.kotlin*"
-          - "org.jetbrains.kotlin.plugin.*"
-      kotlinx:
+          - "com.google.guava:*"
+      xposed:
         patterns:
-          - "org.jetbrains.kotlinx:*"
-      compose:
-        patterns:
-          - "androidx.compose:*"
-          - "androidx.compose.*"
-      androidx:
-        patterns:
-          - "androidx.activity:*"
-          - "androidx.lifecycle:*"
-          - "androidx.navigation3:*"
-      libxposed:
-        patterns:
-          - "io.github.libxposed:*"
-      ktlint:
-        patterns:
-          - "com.pinterest.ktlint:*"
-      third-party:
-        patterns:
-          - "io.github.fornewid:*"
+          - "de.robv.android.xposed:*"
 
   - package-ecosystem: github-actions
     commit-message:

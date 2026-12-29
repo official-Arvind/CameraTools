@@ -3,14 +3,24 @@ name: Mirror to Xposed-Modules-Repo
 on:
   release:
     types: [published]
-  push:
-    tags:
-      - 'v*'
+  workflow_call:
+    inputs:
+      tag:
+        description: 'Release tag in this repository to mirror (e.g., v1.3.4)'
+        required: true
+        type: string
+    secrets:
+      XPOSED_REPO_PAT:
+        required: true
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to mirror (e.g., v1.1.0 or 101-1.1.0)'
+        description: 'Release tag in this repository to mirror (e.g., v1.3.4 or v1.3.4-beta2)'
         required: true
+        type: string
+
+permissions:
+  contents: read
 
 concurrency:
   group: mirror-release
@@ -19,20 +29,33 @@ concurrency:
 jobs:
   mirror:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     env:
-      TAG_NAME: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+      TAG_NAME: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
-      - name: Checkout source repository
-        uses: actions/checkout@v7
-
       - name: Validate tag
         run: |
-          if [[ ! "$TAG_NAME" =~ ^v ]] && [[ ! "$TAG_NAME" =~ ^[0-9] ]]; then
-            echo "::error::Tag must start with 'v' or a version number (e.g. 101-1.1.0)"
+          if [[ ! "$TAG_NAME" =~ ^v?[0-9][A-Za-z0-9._-]*$ ]] || [[ "$TAG_NAME" == *".."* ]]; then
+            echo "::error::Invalid release tag format: '$TAG_NAME' (expected e.g. v1.3.4 or v1.3.4-beta2)"
             exit 1
           fi
+
+      - name: Verify mirror secret is configured
+        env:
+          XPOSED_PAT: ${{ secrets.XPOSED_REPO_PAT }}
+        run: |
+          if [ -z "$XPOSED_PAT" ]; then
+            echo "::error::XPOSED_REPO_PAT secret is not configured."
+            exit 1
+          fi
+
+      - name: Checkout source repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG_NAME }}
+          persist-credentials: false
 
       - name: Fetch release info
         id: release
@@ -40,57 +63,102 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          # If triggered by tag push before a GitHub release is published, check if release exists
           if ! gh release view "$TAG_NAME" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Release $TAG_NAME does not exist yet. Mirroring will run when release is published."
-            exit 0
+            echo "::error::Release '$TAG_NAME' was not found in $REPO."
+            exit 1
           fi
-          gh release view "$TAG_NAME" --repo "$REPO" --json name,body,isPrerelease \
-            --jq '"name=\(.name)\nprerelease=\(.isPrerelease)"' >> "$GITHUB_OUTPUT"
-          echo "body<<BODY_EOF" >> "$GITHUB_OUTPUT"
-          gh release view "$TAG_NAME" --repo "$REPO" --json body --jq '.body' >> "$GITHUB_OUTPUT"
-          echo "BODY_EOF" >> "$GITHUB_OUTPUT"
+          RELEASE_NAME="$(gh release view "$TAG_NAME" --repo "$REPO" --json name --jq '.name // ""')"
+          IS_PRE="$(gh release view "$TAG_NAME" --repo "$REPO" --json isPrerelease --jq '.isPrerelease')"
+          if [ "$IS_PRE" = "true" ] || [[ "$TAG_NAME" =~ -(alpha|beta|rc) ]]; then
+            PRERELEASE="true"
+            MAKE_LATEST="false"
+          else
+            PRERELEASE="false"
+            MAKE_LATEST="true"
+          fi
+          DELIM="EOF_$(openssl rand -hex 16)"
+          {
+            echo "found=true"
+            echo "prerelease=${PRERELEASE}"
+            echo "make_latest=${MAKE_LATEST}"
+            echo "name<<${DELIM}"
+            printf '%s\n' "${RELEASE_NAME:-$TAG_NAME}"
+            echo "${DELIM}"
+          } >> "$GITHUB_OUTPUT"
+          BODY_DELIM="BODY_$(openssl rand -hex 16)"
+          {
+            echo "body<<${BODY_DELIM}"
+            gh release view "$TAG_NAME" --repo "$REPO" --json body --jq '.body // ""'
+            echo "${BODY_DELIM}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Download APK from release
-        if: steps.release.outputs.name != ''
+        if: steps.release.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          mkdir -p ./artifacts
+          ART_DIR="${RUNNER_TEMP}/mirror-artifacts"
+          rm -rf "$ART_DIR"
+          mkdir -p "$ART_DIR"
           gh release download "$TAG_NAME" \
             --repo "$REPO" \
             --pattern "*.apk" \
-            --dir ./artifacts
-          apk_count=$(find ./artifacts -name '*.apk' | wc -l)
+            --dir "$ART_DIR"
+          apk_count="$(find "$ART_DIR" -maxdepth 1 -name '*.apk' | wc -l | tr -d ' ')"
           echo "Found $apk_count APK(s)"
-          [ "$apk_count" -gt 0 ] || { echo "::error::No APK found"; exit 1; }
+          [ "$apk_count" -gt 0 ] || { echo "::error::No APK found in release $TAG_NAME"; exit 1; }
 
-          # Resolve Xposed-compliant tag format: [version code]-[version name]
-          FIRST_APK=$(find ./artifacts -name '*.apk' | head -n 1)
+          # Resolve Xposed-compliant tag format: [versionCode]-[versionName]
+          FIRST_APK="$(find "$ART_DIR" -maxdepth 1 -name '*.apk' | sort | head -n 1)"
+          APKANALYZER=""
           if command -v apkanalyzer >/dev/null 2>&1; then
-            V_CODE=$(apkanalyzer manifest version-code "$FIRST_APK" 2>/dev/null || echo "")
-            V_NAME=$(apkanalyzer manifest version-name "$FIRST_APK" 2>/dev/null || echo "")
+            APKANALYZER="apkanalyzer"
+          elif [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/apkanalyzer" ]; then
+            APKANALYZER="${ANDROID_HOME}/cmdline-tools/latest/bin/apkanalyzer"
           fi
-          if [ -n "$V_CODE" ] && [ -n "$V_NAME" ]; then
+          V_CODE=""
+          V_NAME=""
+          if [ -n "$APKANALYZER" ]; then
+            V_CODE="$("$APKANALYZER" manifest version-code "$FIRST_APK" 2>/dev/null || true)"
+            V_NAME="$("$APKANALYZER" manifest version-name "$FIRST_APK" 2>/dev/null || true)"
+          fi
+          if [ -z "$V_CODE" ] || [ -z "$V_NAME" ]; then
+            if [ -f gradle.properties ]; then
+              V_CODE="${V_CODE:-$(grep '^version\.code=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '\r ' || true)}"
+              V_NAME="${V_NAME:-$(grep '^version\.name=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '\r ' || true)}"
+            fi
+          fi
+          if [[ "$V_CODE" =~ ^[0-9]+$ ]] && [ -n "$V_NAME" ]; then
             XPOSED_TAG="${V_CODE}-${V_NAME}"
           elif [[ "$TAG_NAME" =~ ^[0-9]+- ]]; then
             XPOSED_TAG="$TAG_NAME"
           else
-            CLEAN_VER="${TAG_NAME#v}"
-            CLEAN_CODE=$(echo "$CLEAN_VER" | tr -d '.')
-            XPOSED_TAG="${CLEAN_CODE}-${CLEAN_VER}"
+            echo "::error::Unable to determine numeric versionCode for Xposed release tag (TAG_NAME='$TAG_NAME', V_CODE='$V_CODE', V_NAME='$V_NAME')"
+            exit 1
           fi
           echo "Xposed release tag: $XPOSED_TAG"
           echo "XPOSED_TAG=$XPOSED_TAG" >> "$GITHUB_ENV"
+          echo "ART_DIR=$ART_DIR" >> "$GITHUB_ENV"
+
+      - name: Checkout Xposed-Modules-Repo
+        if: steps.release.outputs.found == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Xposed-Modules-Repo/io.github.official_arvind.cameratools
+          ref: main
+          token: ${{ secrets.XPOSED_REPO_PAT }}
+          path: xposed-repo
+          persist-credentials: true
 
       - name: Sync metadata and README to Xposed repo
-        if: steps.release.outputs.name != ''
-        env:
-          XPOSED_PAT: ${{ secrets.XPOSED_REPO_PAT }}
+        if: steps.release.outputs.found == 'true'
+        working-directory: xposed-repo
         run: |
-          git clone "https://x-access-token:${XPOSED_PAT}@github.com/Xposed-Modules-Repo/io.github.official_arvind.cameratools.git" /tmp/xposed-repo
-          cd /tmp/xposed-repo
+          if [ ! -d .git ]; then
+            echo "::error::xposed-repo checkout missing .git directory"
+            exit 1
+          fi
           cp "${GITHUB_WORKSPACE}/README.md" ./README.md
           if [ -f "${GITHUB_WORKSPACE}/LICENSE" ]; then
             cp "${GITHUB_WORKSPACE}/LICENSE" ./LICENSE
@@ -103,14 +171,14 @@ jobs:
           find . -maxdepth 1 -not -name '.git' -not -name '.' -not -name 'README.md' -not -name 'SOURCE_URL' -not -name 'SUMMARY' -not -name 'LICENSE' -exec rm -rf {} +
           git config user.name "official-Arvind"
           git config user.email "official-Arvind@users.noreply.github.com"
-          git add README.md SOURCE_URL SUMMARY LICENSE
-          if ! git diff --quiet || ! git diff --cached --quiet; then
+          git add -A -- .
+          if ! git diff --cached --quiet; then
             git commit -m "docs: sync README and metadata for ${XPOSED_TAG}"
             git push origin main
           fi
 
       - name: Create mirror release
-        if: steps.release.outputs.name != ''
+        if: steps.release.outputs.found == 'true'
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           repository: Xposed-Modules-Repo/io.github.official_arvind.cameratools
@@ -120,6 +188,6 @@ jobs:
           name: ${{ steps.release.outputs.name }}
           body: ${{ steps.release.outputs.body }}
           prerelease: ${{ steps.release.outputs.prerelease }}
-          files: ./artifacts/*.apk
+          files: ${{ env.ART_DIR }}/*.apk
           fail_on_unmatched_files: true
-          make_latest: true
+          make_latest: ${{ steps.release.outputs.make_latest }}

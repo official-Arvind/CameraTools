@@ -6,35 +6,51 @@ on:
       - 'v*'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
-      contents: write
-
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           gradle-version: 9.8.1
 
       - name: Decode keystore
         env:
           RELEASE_KEYSTORE: ${{ secrets.RELEASE_KEYSTORE }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ -n "$RELEASE_KEYSTORE" ]; then
-            echo "$RELEASE_KEYSTORE" | base64 -d > "${{ runner.temp }}/release.keystore"
-            echo "RELEASE_STORE_FILE=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+            if [ -z "$RELEASE_STORE_PASSWORD" ] || [ -z "$RELEASE_KEY_ALIAS" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
+              echo "::error::RELEASE_KEYSTORE is set, but one or more of RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD are missing."
+              exit 1
+            fi
+            umask 077
+            printf '%s' "$RELEASE_KEYSTORE" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+            echo "RELEASE_STORE_FILE=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
           else
-            echo "No RELEASE_KEYSTORE secret configured; falling back to debug signing."
+            echo "::warning::No RELEASE_KEYSTORE secret configured; falling back to debug signing. Release APKs will change signature across runs."
           fi
 
       - name: Build APKs
@@ -44,31 +60,65 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: gradle :app:assembleRelease :app:assembleDebug --no-daemon
 
-      - name: Rename APKs
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ ! "$TAG" =~ ^v ]]; then
-            TAG="v$(grep '^version\.name=' gradle.properties | cut -d= -f2)"
-          fi
-          mv app/build/outputs/apk/release/app-release.apk \
-             "app/build/outputs/apk/release/io.github.official_arvind.cameratools-${TAG}.apk"
-          mv app/build/outputs/apk/debug/app-debug.apk \
-             "app/build/outputs/apk/debug/io.github.official_arvind.cameratools-${TAG}-debug.apk"
+      - name: Cleanup keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.keystore"
 
-      - name: Create release
-        if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, 'beta')
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            app/build/outputs/apk/release/io.github.official_arvind.cameratools-*.apk
-            app/build/outputs/apk/debug/io.github.official_arvind.cameratools-*-debug.apk
-          generate_release_notes: true
+      - name: Stage renamed APKs
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="$TAG_NAME"
+          if [[ ! "$TAG" =~ ^v ]]; then
+            VER_NAME="$(grep '^version\.name=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '\r ' || true)"
+            if [ -z "$VER_NAME" ]; then
+              echo "::error::Could not read version.name from gradle.properties."
+              exit 1
+            fi
+            TAG="v${VER_NAME}"
+          fi
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk \
+             "dist/io.github.official_arvind.cameratools-${TAG}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk \
+             "dist/io.github.official_arvind.cameratools-${TAG}-debug.apk"
 
       - name: Upload APK artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-apk
-          path: |
-            app/build/outputs/apk/release/io.github.official_arvind.cameratools-*.apk
-            app/build/outputs/apk/debug/io.github.official_arvind.cameratools-*-debug.apk
+          path: dist/*.apk
+          if-no-files-found: error
           retention-days: 7
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, 'beta')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download APK artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-apk
+          path: dist
+
+      - name: Create release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          files: dist/*.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+
+  mirror:
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, 'beta')
+    needs: publish
+    permissions:
+      contents: read
+    uses: ./.github/workflows/mirror-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      XPOSED_REPO_PAT: ${{ secrets.XPOSED_REPO_PAT }}
